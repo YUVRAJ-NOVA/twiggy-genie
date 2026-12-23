@@ -253,6 +253,8 @@ def test_a_misspelled_allergen_is_still_avoided(typed: str):
         ("dosa in 30 min", None, 30),
         ("spicy under 300 within 25 minutes", 300, 25),
         ("2 dosa", None, None),
+        ("300", 300, None),
+        (" 7 ", None, None),
     ],
 )
 def test_typed_limits(typed: str, price: int | None, minutes: int | None):
@@ -381,3 +383,26 @@ def test_the_api_refuses_bad_questions(database: None, change: dict[str, object]
     with TestClient(app) as client:
         query = {"city": "Pune", "diet": "veg", "avoid": ["peanut", "soy"], **change}
         assert client.get("/api/search", params=query).status_code == status
+
+
+@pytest.mark.parametrize("path", ["/api/search?text=paneer", "/api/plate?food=pav-bhaji"])
+def test_delivery_time_starts_at_the_persons_door(database: None, path: str):
+    def minutes(home: str | None) -> list[int]:
+        headers = {"Twiggy-Home": home} if home else {}
+        with TestClient(app) as client:
+            answer = client.get(f"{path}&city=Pune&diet=veg", headers=headers)
+        assert answer.status_code == 200, answer.text
+        groups = answer.json().get("restaurants") or [answer.json()]
+        return [d["minutes"] for g in groups for d in g["dishes"]]
+
+    pune = [r for r in DATA.restaurants if r.city == "Pune"]
+    corner = max(pune, key=lambda r: r.lat + r.lng)
+    centre = minutes(None)
+    assert minutes(f"{corner.lat + 0.2:.4f},{corner.lng:.4f}") != centre
+    assert minutes("28.6,77.2") == centre  # Delhi: too far, so it cannot be this person's door.
+
+
+def test_a_strange_home_is_refused(database: None):
+    with TestClient(app) as client:
+        headers = {"Twiggy-Home": "here, there"}
+        assert client.get("/api/search?city=Pune&diet=veg", headers=headers).status_code == 422

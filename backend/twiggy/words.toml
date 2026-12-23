@@ -40,6 +40,22 @@ vegetarian = "veg"
 shakahari = "veg"
 jain = "jain"
 
+# Other names in a profile, compared without spaces and dashes.
+[diet_names]
+vegetarian = "veg"
+pureveg = "veg"
+egg = "eggetarian"
+eggeterian = "eggetarian"
+ovovegetarian = "eggetarian"
+nonvegetarian = "nonveg"
+
+[city_names]
+bangalore = "Bengaluru"
+bombay = "Mumbai"
+madras = "Chennai"
+newdelhi = "Delhi"
+poona = "Pune"
+
 # When someone does not want one of these, it is treated as an allergy for that search.
 [allergens]
 dairy = ["dairy"]

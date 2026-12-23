@@ -1,19 +1,51 @@
 import "server-only";
+import { isAPIError } from "better-auth/api";
+import { getAuth } from "@/auth/server";
+import { HOME_HEADER } from "@/kitchen/api";
 
 // 127.0.0.1 instead of "localhost": Windows may try IPv6 first and wait.
 const BACKEND_URL = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
+const LARGEST_BODY = 10_000;
+
+const say = (status: number, detail: string) => Response.json({ detail }, { status });
 
 /** Passes a browser request to the backend, so its address never reaches the browser. */
-export async function askBackend(path: string, request: Request): Promise<Response> {
+export async function askBackend(path: string, request: Request, headers: HeadersInit = {}): Promise<Response> {
   const url = new URL(path, BACKEND_URL);
   url.search = new URL(request.url).search;
+  const home = request.headers.get(HOME_HEADER);
+  const body = ["GET", "HEAD", "DELETE"].includes(request.method) ? undefined : await request.text();
+  if (body && body.length > LARGEST_BODY) return say(413, "That is too long.");
   try {
-    const answer = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(6000) });
-    return new Response(answer.body, {
+    const answer = await fetch(url, {
+      method: request.method,
+      body,
+      headers: { ...(body ? { "content-type": "application/json" } : {}), ...(home ? { [HOME_HEADER]: home } : {}), ...headers },
+      cache: "no-store",
+      signal: AbortSignal.timeout(6000),
+    });
+    return new Response(answer.status === 204 ? null : answer.body, {
       status: answer.status,
       headers: { "content-type": "application/json", "cache-control": "no-store" },
     });
   } catch {
-    return Response.json({ detail: "The kitchen is not answering." }, { status: 503 });
+    return say(503, "The kitchen is not answering.");
   }
+}
+
+/** The same, for the person who is signed in. They get a pass that works for 5 minutes. */
+export async function askBackendAsMe(path: string, request: Request): Promise<Response> {
+  // Another website must not be able to send changes with this person's cookie.
+  if (request.method !== "GET" && request.headers.get("sec-fetch-site") !== "same-origin") {
+    return say(403, "This request came from another website.");
+  }
+  let token: string;
+  try {
+    ({ token } = await getAuth().api.getToken({ headers: request.headers }));
+  } catch (problem) {
+    if (isAPIError(problem) && problem.statusCode === 401) return say(401, "Sign in first.");
+    console.error(problem);
+    return say(503, "The kitchen is not answering.");
+  }
+  return askBackend(path, request, { authorization: `Bearer ${token}` });
 }

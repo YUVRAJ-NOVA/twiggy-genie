@@ -78,17 +78,19 @@ const searchSchema = z.object({
 });
 export type Found = z.infer<typeof searchSchema>;
 
-export type Taste = { city: string; diet: Diet; avoid: Allergen[] };
+/** `home` is "lat,lng". It travels in a header, because addresses end up in log files. */
+export type Taste = { city: string; diet: Diet; avoid: Allergen[]; home?: string };
+export const HOME_HEADER = "twiggy-home";
 
 type Extra = Record<string, string | number | string[] | undefined>;
 
-async function get<T>(path: string, schema: z.ZodType<T>, taste: Taste, extra: Extra = {}, signal?: AbortSignal): Promise<T> {
+async function get<T>(path: string, schema: z.ZodType<T>, { home, ...taste }: Taste, extra: Extra = {}, signal?: AbortSignal): Promise<T> {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries({ ...taste, ...extra })) {
     if (value === undefined) continue;
     for (const one of Array.isArray(value) ? value : [value]) query.append(key, String(one));
   }
-  const response = await fetch(`${path}?${query}`, { signal });
+  const response = await fetch(`${path}?${query}`, { signal, headers: home ? { [HOME_HEADER]: home } : {} });
   if (!response.ok) throw new Error(`Kitchen answered ${response.status}`);
   return schema.parse(await response.json());
 }

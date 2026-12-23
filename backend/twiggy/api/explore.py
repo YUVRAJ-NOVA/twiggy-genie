@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from twiggy.api.deps import City, OpenCounter
+from twiggy.api.deps import City, Home, OpenCounter
 from twiggy.dataset import Allergen
 from twiggy.explore import FoodCard, Plate
 from twiggy.safety import Diet
@@ -19,6 +19,7 @@ async def plate(
     city: City,
     diet: Diet,
     avoid: Avoid,
+    home: Home,
     spice: Annotated[int | None, Query(ge=0, le=5)] = None,
     count: Annotated[int, Query(ge=1, le=12)] = 6,
     seed: Annotated[int, Query(ge=0, le=2**31)] = 0,
@@ -37,6 +38,7 @@ async def plate(
         food=food,
         keep=keep or (),
         skip=skip or (),
+        home=home,
     )
 
 

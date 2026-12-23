@@ -48,6 +48,8 @@ class Words(BaseModel):
     rupees: frozenset[str]
     minutes: frozenset[str]
     diets: dict[str, Diet]
+    diet_names: dict[str, Diet]
+    city_names: dict[str, str]
     allergens: dict[str, frozenset[Allergen]]
     same_as: dict[str, str]
     also_called: dict[str, str]
@@ -141,6 +143,7 @@ class Reader:
             | set(words.also_called.get(food, "").split())
             for food, name in menu.foods.items()
         }
+        self._cheapest = min(d.price for d in menu.dataset.dishes)
         self._food_vocabulary = set().union(*self._food_words.values()) - words.ignore
         self._cuisine_words = self._read_cuisine_names()
         self._cuisine_vocabulary = set().union(*self._cuisine_words.values())
@@ -182,6 +185,9 @@ class Reader:
     def read(self, text: str, city: str, *, typing: bool = False) -> Meaning:
         """With `typing`, the last word may be unfinished: "bir" is on its way to "biryani"."""
         rest, limits = self._read_limits(plain(text[:LONGEST_TEXT]))
+        if rest.strip().isdecimal() and int(rest[:12]) >= self._cheapest:
+            # Just "300" is a budget. A smaller number, such as "2", could mean anything.
+            rest, limits = "", replace(limits, max_price=min(int(rest[:12]), 10**6))
         tokens = _tokens(rest, typing=typing)
         here, similar, tokens = self._read_restaurant(tokens, city)
         meaning, wanted = self._read_wishes(self._join(tokens), limits)

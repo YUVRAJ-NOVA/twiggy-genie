@@ -4,6 +4,7 @@ import "@fontsource/hind/600.css";
 import "@fontsource/modak/400.css";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { Providers } from "./providers";
 
 export const metadata: Metadata = {
   title: "Genie: food that knows what you can't have",
@@ -15,7 +16,9 @@ export const viewport: Viewport = { themeColor: "#ffc72c" };
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="antialiased">
-      <body>{children}</body>
+      <body>
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }

@@ -2,7 +2,7 @@
 
 Order food in your own words, from Genie's web chat or any AI assistant that supports MCP. Every dish is checked against the user's diet and allergies in code, not just in the prompt.
 
-**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, search that understands typos, Hindi words and "no peanuts", and the interactive home page. Chat, cart, orders and the MCP server come next.
+**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, search that understands typos, Hindi words and "no peanuts", accounts, keys for AI assistants, and the interactive home page. Chat, cart, orders and the MCP server come next.
 
 ## Run it
 
@@ -15,7 +15,7 @@ You also need a free Postgres database. On [Neon](https://neon.com), create a pr
 
 ```bash
 pnpm run bootstrap   # installs everything
-pnpm db:setup        # creates the tables and loads the dataset; safe to run again
+pnpm db:setup        # creates the tables, a sign-in secret and the dataset; safe to run again
 pnpm dev             # starts the backend and the website
 ```
 
@@ -36,6 +36,22 @@ http://127.0.0.1:8000/api/search?city=Bengaluru&diet=veg&min_spice=3&max_price=3
 
 To teach it a new word, add a line to `backend/twiggy/words.toml`.
 
+## Get a test token
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/eval/token -H "Content-Type: application/json" \
+  -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/eval/token -ContentType "application/json" `
+  -Body '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
+```
+
+Every call creates a new user with that profile and returns `{"token": "twg_..."}`. Send it as `Authorization: Bearer <token>`. It works for 30 days. People get their own keys on the website: sign in, open the account page, choose an assistant.
+
 ## Check it
 
 ```bash
@@ -53,6 +69,7 @@ Database tests create a temporary schema and delete it afterwards, so your data 
 | `backend/migrations` | Every change to the database tables, in order |
 | `backend/tests` | Backend tests |
 | `web/src/kitchen` | Home page: the thali, heat slider, dock, ticket, search and food counter |
+| `web/src/account`, `web/src/auth` | Sign-in, profile and keys |
 | `web/src/food` | All 46 foods, drawn in code. No image files |
 | `data` | Contest dataset, unchanged |
 | `docs/DATASET.md` | What we found in the data and the rules we chose |

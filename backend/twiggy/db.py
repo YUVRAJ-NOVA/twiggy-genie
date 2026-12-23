@@ -1,12 +1,13 @@
 """Connects to Postgres."""
 
 import ssl
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
 import certifi
-from sqlalchemy import event
+from sqlalchemy import event, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -85,4 +86,19 @@ def _use_schema(engine: AsyncEngine, schema: str) -> None:
 async def session_scope(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
     """One transaction: everything inside is saved together, or nothing is."""
     async with async_sessionmaker(engine, expire_on_commit=False).begin() as session:
+        yield session
+
+
+@asynccontextmanager
+async def user_scope(engine: AsyncEngine, user_id: uuid.UUID) -> AsyncIterator[AsyncSession]:
+    """One transaction that can touch only this person's rows, even if a query forgets to filter.
+
+    Neon's own login ignores row-level security, so policies alone would protect nothing. Inside
+    this transaction we give up that power and become "twiggy_user", which must obey them.
+    """
+    async with session_scope(engine) as session:
+        await session.execute(text("SET LOCAL ROLE twiggy_user"))
+        await session.execute(
+            text("SELECT set_config('twiggy.user_id', :id, true)"), {"id": str(user_id)}
+        )
         yield session

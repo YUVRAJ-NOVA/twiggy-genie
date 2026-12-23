@@ -3,6 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useMyTaste } from "@/account/profile-keeper";
 import { FoodArt } from "@/food/food-art";
 import { ALLERGEN_LABEL, DIET_LABEL, search, type Allergen, type Found, type PlateDish } from "./api";
 import { useTaste } from "./store";
@@ -166,8 +167,8 @@ export function Results({
   onChange: (text: string) => void;
   onOpen: (dish: PlateDish) => void;
 }) {
-  const { city, diet, avoid, setCity } = useTaste();
-  const taste = { city, diet, avoid };
+  const { city, diet, setCity } = useTaste();
+  const taste = useMyTaste();
   // A space at the end matters: it says the last word is finished.
   const typed = text.trimStart();
   const asked = useSettled(typed, ASK_AFTER);

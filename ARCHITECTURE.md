@@ -8,7 +8,24 @@ Browser -> Next.js website (web) -> FastAPI backend (backend) -> Postgres
                                      dataset files (data) -- pnpm db:setup
 ```
 
+## Who is asking
+
+| Someone comes with | Checked by | May do |
+| --- | --- | --- |
+| A login cookie on the website | Better Auth. It gives our server a signed pass that lasts 5 minutes; the backend checks the signature | Everything of their own |
+| A key (`twg_...`) in an AI assistant | The backend, against a stored hash | Read the profile, and later order. Never change allergies, diet or keys |
+
 ## Decisions
+
+**Postgres keeps people apart, not only our code.** Row-level security shows a transaction only the rows of its own person. Neon's normal login ignores such rules, so every request first gives up that power with `SET LOCAL ROLE twiggy_user`. Tests run queries without any `WHERE` and still see one person. Removing that one line makes 12 tests fail.
+
+**An AI assistant cannot weaken someone's safety.** If a menu text tricks it into trying, the backend answers 403.
+
+**"Not asked yet" is not "no allergies".** An empty value and an empty list are stored differently, and the website asks once.
+
+**The eval endpoint refuses allergens the dataset has no label for.** Accepting "sesame" would promise a check that nobody can do.
+
+**A person's position is never part of an address.** It travels in a header, because addresses end up in log files.
 
 **The browser never calls the backend directly.** The website's server does, so internal addresses stay private.
 

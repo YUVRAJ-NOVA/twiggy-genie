@@ -1,8 +1,12 @@
 """pnpm db:setup: create or update the tables, load the dataset, then compare the two."""
 
 import asyncio
+import os
+import re
+import secrets
 import sys
 import time
+from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
@@ -41,8 +45,27 @@ async def seed(engine: AsyncEngine, settings: Settings) -> tuple[int, int]:
     return len(data.restaurants), len(data.dishes)
 
 
+def make_auth_secret(env_file: Path) -> bool:
+    """The website signs its login cookies with this. Nobody has to invent or paste it."""
+    name = "TWIGGY_AUTH_SECRET"
+    if os.environ.get(name) or not env_file.exists():
+        return False
+    content = env_file.read_text("utf-8")
+    line = f"{name}={secrets.token_urlsafe(48)}"
+    if re.search(rf"^{name}=\S", content, re.MULTILINE):
+        return False
+    if re.search(rf"^{name}=", content, re.MULTILINE):
+        content = re.sub(rf"^{name}=.*$", line, content, flags=re.MULTILINE)
+    else:
+        content = f"{content.rstrip()}\n\n# Made by pnpm db:setup. Signs login cookies.\n{line}\n"
+    env_file.write_text(content, "utf-8")
+    return True
+
+
 async def run() -> None:
     started = time.perf_counter()
+    if make_auth_secret(REPO_ROOT / ".env"):
+        print("Made a new sign-in secret and saved it in .env.")
     settings = get_settings()
     engine = create_engine(settings)
     try:

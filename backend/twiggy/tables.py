@@ -1,9 +1,10 @@
-"""Database tables. Carts, orders and users join in their own phases.
+"""Our own database tables. Carts and orders join in their own phases.
 
 The rules here repeat what the loader checks. If any other code ever writes a contradictory
 dish, Postgres itself refuses it.
 """
 
+import uuid
 from datetime import datetime
 from typing import Any
 
@@ -12,24 +13,26 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from twiggy.dataset import Allergen, VegType
+from twiggy.safety import Diet
 
 
-def _sql_list(values: type[Allergen] | type[VegType]) -> str:
+def _sql_list(values: type[Allergen] | type[VegType] | type[Diet]) -> str:
     return ", ".join(f"'{v.value}'" for v in values)
 
 
-class Table(DeclarativeBase):
+class Base(DeclarativeBase):
     metadata = MetaData(
         naming_convention={
             "ix": "ix_%(table_name)s_%(column_0_name)s",
             "ck": "ck_%(table_name)s_%(constraint_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_name)s",
             "fk": "fk_%(table_name)s_%(column_0_name)s",
             "pk": "pk_%(table_name)s",
         }
     )
 
 
-class RestaurantRow(Table):
+class RestaurantRow(Base):
     __tablename__ = "restaurants"
     __table_args__ = (
         CheckConstraint("price_band BETWEEN 1 AND 4", name="price_band"),
@@ -51,7 +54,7 @@ class RestaurantRow(Table):
     dishes: Mapped[list["DishRow"]] = relationship(back_populates="restaurant")
 
 
-class DishRow(Table):
+class DishRow(Base):
     __tablename__ = "dishes"
     __table_args__ = (
         CheckConstraint(f"veg_type IN ({_sql_list(VegType)})", name="veg_type"),
@@ -84,7 +87,7 @@ class DishRow(Table):
     restaurant: Mapped[RestaurantRow] = relationship(back_populates="dishes")
 
 
-class PolicyRow(Table):
+class PolicyRow(Base):
     """Business rules that can change without new code. Old versions are kept, never edited."""
 
     __tablename__ = "policies"
@@ -94,3 +97,62 @@ class PolicyRow(Table):
     created_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now()
     )
+
+
+class UserRow(Base):
+    """One person. People who sign up on the website also have a row in auth_users.
+
+    Postgres lets the role "twiggy_user" see only the row of the person it works for.
+    """
+
+    __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint(f"diet IN ({_sql_list(Diet)})", name="diet"),
+        CheckConstraint(
+            f"allergens <@ ARRAY[{_sql_list(Allergen)}]::text[]", name="known_allergens"
+        ),
+        CheckConstraint("budget > 0", name="budget"),
+        CheckConstraint("(lat IS NULL) = (lng IS NULL)", name="whole_position"),
+        CheckConstraint("lat BETWEEN -90 AND 90 AND lng BETWEEN -180 AND 180", name="position"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    auth_id: Mapped[str | None] = mapped_column(
+        ForeignKey("auth_users.id", ondelete="CASCADE"),
+        unique=True,
+        comment="Empty for test users. Deleting the account deletes everything of this user.",
+    )
+    diet: Mapped[str | None] = mapped_column(Text, comment="Empty: not asked yet")
+    allergens: Mapped[list[str] | None] = mapped_column(
+        ARRAY(Text), comment="Empty: not asked yet. An empty list: this person has none."
+    )
+    city: Mapped[str | None] = mapped_column(Text)
+    address: Mapped[str | None] = mapped_column(Text)
+    lat: Mapped[float | None]
+    lng: Mapped[float | None]
+    budget: Mapped[int | None] = mapped_column(comment="Whole rupees for a whole order")
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now()
+    )
+    delete_after: Mapped[datetime | None] = mapped_column(
+        TIMESTAMP(timezone=True), index=True, comment="Only for test users"
+    )
+
+
+class UserTokenRow(Base):
+    """Keys for AI assistants. Only a hash is stored, so a stolen database holds no usable key."""
+
+    __tablename__ = "user_tokens"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(Text)
+    hash: Mapped[str] = mapped_column(Text, unique=True)
+    ending: Mapped[str] = mapped_column(Text, comment="Last 4 letters, to tell keys apart")
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now()
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))

@@ -2,8 +2,11 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from limits.aio.storage import MemoryStorage
+from limits.aio.strategies import MovingWindowRateLimiter
 
-from twiggy.api import explore, search, status
+from twiggy.accounts import DoorKeeper
+from twiggy.api import eval, explore, me, search, status
 from twiggy.db import create_engine
 from twiggy.kitchen import Kitchen
 from twiggy.settings import get_settings
@@ -12,6 +15,9 @@ from twiggy.settings import get_settings
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = create_engine(get_settings())
+    app.state.engine = engine
+    app.state.keeper = DoorKeeper(engine)
+    app.state.limiter = MovingWindowRateLimiter(MemoryStorage())
     app.state.kitchen = Kitchen(engine)
     try:
         # Load the menu now: a missing or damaged database stops the server from starting.
@@ -26,3 +32,5 @@ app = FastAPI(title="Twiggy Commerce API", version="0.1.0", lifespan=lifespan)
 app.include_router(status.router)
 app.include_router(explore.router)
 app.include_router(search.router)
+app.include_router(me.router)
+app.include_router(eval.router)

@@ -18,12 +18,14 @@ export function Slot({
   angle: MotionValue<number>;
   onPick: (dish: PlateDish) => void;
 }) {
-  const [shown, setShown] = useState<PlateDish | null | undefined>(undefined);
+  const [onPlate, setOnPlate] = useState<PlateDish | null | undefined>(undefined);
   const [lid, animate] = useAnimate<HTMLDivElement>();
   const turn = useRef(0);
   const calm = useReducedMotion();
   const upright = useTransform(angle, (a) => -a);
   const wanted = dish?.id;
+  // The same dish can get a new delivery time without a change of plates.
+  const shown = onPlate && onPlate.id === wanted ? dish : onPlate;
 
   useEffect(() => {
     if (dish === undefined) return;
@@ -36,7 +38,7 @@ export function Slot({
         { type: "spring", stiffness: 700, damping: 26, delay: wait },
       );
       if (mine !== turn.current) return;
-      setShown(dish);
+      setOnPlate(dish);
       await animate(
         lid.current,
         { scale: calm ? 1 : 1.5, opacity: 0, rotate: calm ? 0 : 40 },

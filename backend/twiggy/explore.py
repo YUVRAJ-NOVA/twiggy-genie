@@ -7,6 +7,7 @@ from enum import StrEnum
 from pydantic import BaseModel
 
 from twiggy.dataset import Allergen, VegType
+from twiggy.delivery import Point
 from twiggy.menu import Item, Menu
 from twiggy.safety import Diet, fits_diet, is_safe
 
@@ -59,6 +60,7 @@ class Explorer:
         food: str | None = None,
         keep: Collection[str] = (),
         skip: Collection[str] = (),
+        home: Point | None = None,
     ) -> Plate:
         options = [
             i
@@ -88,7 +90,7 @@ class Explorer:
                 break
             chosen.setdefault(item.food, item)
 
-        km = self._menu.travel_km(city)
+        km = self._menu.travel_km(city, home)
         return Plate(
             dishes=[self._card(i, km) for i in chosen.values()],
             exact_spice=spice is None or all(i.dish.spice_level == spice for i in chosen.values()),

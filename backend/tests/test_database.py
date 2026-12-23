@@ -14,7 +14,7 @@ from twiggy.kitchen import Kitchen
 from twiggy.policies import Policies, PoliciesMissing, current_policies, save_policies
 from twiggy.safety import Diet
 from twiggy.settings import Settings, get_settings
-from twiggy.tables import RestaurantRow, Table
+from twiggy.tables import Base, RestaurantRow
 
 pytestmark = pytest.mark.anyio
 
@@ -29,7 +29,7 @@ async def test_loading_twice_changes_nothing(engine: AsyncEngine, database: Sett
 
 async def test_migrations_match_the_tables_in_code(engine: AsyncEngine) -> None:
     def differences(connection: Connection) -> list[object]:
-        return list(compare_metadata(MigrationContext.configure(connection), Table.metadata))
+        return list(compare_metadata(MigrationContext.configure(connection), Base.metadata))
 
     async with engine.connect() as connection:
         assert await connection.run_sync(differences) == []

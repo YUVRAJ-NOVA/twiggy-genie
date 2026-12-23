@@ -1,14 +1,16 @@
 "use client";
 
-import { keepPreviousData, QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { getCities, getFoods, getPlate, type PlateDish } from "./api";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "motion/react";
+import { useRef, useState } from "react";
+import { Header } from "@/account/header";
+import { useMyTaste } from "@/account/profile-keeper";
+import { getFoods, getPlate, type PlateDish } from "./api";
 import { Counter } from "./counter";
 import { Dock } from "./dock";
 import { HEAT } from "./heat";
 import { HeatSlider } from "./heat-slider";
-import { useTaste } from "./store";
+import { useRemembered, useTaste } from "./store";
 import { Thali } from "./thali";
 import { Ticket } from "./ticket";
 
@@ -22,22 +24,10 @@ const CHILLIES = [
   [97, 34, 80], [13, 42, 100], [38, 30, -70], [62, 74, 30], [10, 90, 0],
 ];
 
-const subscribe = (done: () => void) => useTaste.persist.onFinishHydration(done);
-
-function useRemembered() {
-  // Saved choices exist only in the browser, so read them after the first paint.
-  useEffect(() => void useTaste.persist.rehydrate(), []);
-  return useSyncExternalStore(
-    subscribe,
-    () => useTaste.persist.hasHydrated(),
-    () => false,
-  );
-}
-
-function Page() {
+export function Kitchen() {
   const ready = useRemembered();
-  const { city, diet, avoid, spice, setCity, setSpice } = useTaste();
-  const taste = { city, diet, avoid };
+  const { spice, setSpice } = useTaste();
+  const taste = useMyTaste();
   const [seed, setSeed] = useState(1);
   const [open, setOpen] = useState<{ dish: PlateDish; onPlate: boolean } | null>(null);
   const onPlate = useRef<(PlateDish | null | undefined)[]>(waiting);
@@ -78,8 +68,6 @@ function Page() {
     queryFn: () => getFoods(taste),
   });
 
-  const cities = useQuery({ queryKey: ["cities"], queryFn: getCities, staleTime: Infinity });
-
   async function pickFood(food: string) {
     const { dishes } = await getPlate(taste, { food, count: 1, seed });
     if (dishes[0]) setOpen({ dish: dishes[0], onPlate: false });
@@ -109,21 +97,7 @@ function Page() {
           ))}
         </div>
 
-        <header className="relative z-10 flex items-center justify-between px-4 pt-3 sm:px-8 sm:pt-5">
-          <p className="font-modak text-4xl leading-none sm:text-5xl">Genie</p>
-          <label className="relative">
-            <span className="sr-only">City</span>
-            <select
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              className="focus-ring min-h-11 cursor-pointer rounded-full bg-white px-4 font-display font-semibold text-coal"
-            >
-              {(cities.data ?? [city]).map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </label>
-        </header>
+        <Header />
 
         <div className="stage">
           <div className="word" aria-hidden="true">
@@ -197,18 +171,5 @@ function Page() {
         />
       )}
     </div>
-  );
-}
-
-export function Kitchen() {
-  const [client] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }),
-  );
-  return (
-    <QueryClientProvider client={client}>
-      <MotionConfig reducedMotion="user">
-        <Page />
-      </MotionConfig>
-    </QueryClientProvider>
   );
 }

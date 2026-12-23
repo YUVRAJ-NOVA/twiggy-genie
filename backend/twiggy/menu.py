@@ -27,9 +27,10 @@ class Item:
 
 
 class Menu:
-    def __init__(self, dataset: Dataset, speed_kmh: float) -> None:
+    def __init__(self, dataset: Dataset, speed_kmh: float, furthest_home_km: float = 40) -> None:
         self.dataset = dataset
         self._speed = speed_kmh
+        self._furthest_home_km = furthest_home_km
         by_id = {r.id: r for r in dataset.restaurants}
         self.items = tuple(
             Item(d, by_id[d.restaurant_id], slug(food_name(d))) for d in dataset.dishes
@@ -65,6 +66,9 @@ class Menu:
     def closed(self, city: str) -> list[Item]:
         """Only to say "that restaurant is closed". Never offer these."""
         return [i for i in self.items if i.restaurant.city == city and not i.restaurant.is_open]
+
+    def is_in_reach(self, city: str, home: Point) -> bool:
+        return distance_km(self._centres[city], home) <= self._furthest_home_km
 
     def travel_km(self, city: str, home: Point | None = None) -> dict[str, float]:
         """Kilometres to each restaurant from home, or from the city centre without an address."""

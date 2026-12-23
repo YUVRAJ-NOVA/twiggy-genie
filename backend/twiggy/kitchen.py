@@ -17,7 +17,7 @@ from twiggy.explore import Explorer
 from twiggy.menu import Menu
 from twiggy.policies import PoliciesMissing, current_policies
 from twiggy.search import Searcher
-from twiggy.understand import Reader, load_words
+from twiggy.understand import Reader, Words, load_words
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +28,7 @@ class Counter(NamedTuple):
     menu: Menu
     explorer: Explorer
     searcher: Searcher
+    words: Words
 
 
 class Kitchen:
@@ -50,9 +51,9 @@ class Kitchen:
                 data = await read_catalogue(session)
         except ProgrammingError as problem:  # The tables do not exist yet.
             raise PoliciesMissing from problem
-        menu = Menu(data, policies.travel_speed_kmh)
+        menu = Menu(data, policies.travel_speed_kmh, policies.furthest_home_km)
         reader = Reader(menu, self._words)
-        return Counter(menu, Explorer(menu), Searcher(menu, reader, policies))
+        return Counter(menu, Explorer(menu), Searcher(menu, reader, policies), self._words)
 
     async def open(self) -> Counter:
         """Someone typing must never wait for the database, so a refresh runs in the background."""

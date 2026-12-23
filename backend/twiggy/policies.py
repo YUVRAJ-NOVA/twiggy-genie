@@ -32,6 +32,9 @@ class Policies(BaseModel):
     ask_again_above: Annotated[int, Field(gt=0)] = 2000
     confirmation_minutes: Annotated[int, Field(gt=0, le=60)] = 5
     ranking: Ranking = Ranking()
+    furthest_home_km: Annotated[float, Field(gt=0, le=200)] = 40
+    test_user_days: Annotated[int, Field(gt=0, le=365)] = 30
+    tokens_per_user: Annotated[int, Field(gt=0, le=100)] = 10
 
 
 class PoliciesMissing(RuntimeError):

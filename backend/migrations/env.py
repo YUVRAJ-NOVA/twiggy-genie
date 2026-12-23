@@ -5,13 +5,14 @@ import asyncio
 from alembic import context
 from sqlalchemy import Connection
 
+from twiggy import auth_tables  # noqa: F401 - adds the sign-in tables
 from twiggy.db import create_engine
 from twiggy.settings import get_settings
-from twiggy.tables import Table
+from twiggy.tables import Base
 
 
 def run(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=Table.metadata, compare_type=True)
+    context.configure(connection=connection, target_metadata=Base.metadata, compare_type=True)
     with context.begin_transaction():
         context.run_migrations()
 
