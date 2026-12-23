@@ -8,8 +8,10 @@ dependencies = [
     "asyncpg>=0.32.0",
     "certifi>=2026.11.20",
     "fastapi",
+    "indic-transliteration>=2.3.117,<2.5",
     "pydantic",
     "pydantic-settings",
+    "rapidfuzz>=4.0.1",
     "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn[standard]",
 ]
@@ -17,6 +19,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx2",
+    "hypothesis>=6.177.3",
     "mypy",
     "pytest",
     "ruff",
@@ -24,6 +27,12 @@ dev = [
 
 [tool.uv]
 package = false
+# Every library must install on all of these, or locking fails here and not on someone's PC.
+required-environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -49,3 +58,7 @@ plugins = ["pydantic.mypy"]
 script_location = "%(here)s/migrations"
 prepend_sys_path = ["%(here)s"]
 file_template = "%%(year)d%%(month).2d%%(day).2d_%%(slug)s"
+
+[[tool.mypy.overrides]]
+module = "indic_transliteration.*"
+ignore_missing_imports = true

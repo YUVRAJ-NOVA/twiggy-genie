@@ -8,7 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from twiggy.dataset import Dataset, Dish, Restaurant
-from twiggy.explore import food_name, slug
+from twiggy.menu import food_name, slug
 from twiggy.tables import DishRow, RestaurantRow
 
 BATCH = 500

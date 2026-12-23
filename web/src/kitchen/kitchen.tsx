@@ -176,7 +176,9 @@ function Page() {
         </div>
       </main>
 
-      {foods.data && <Counter foods={foods.data} onPick={pickFood} />}
+      {foods.data && (
+        <Counter foods={foods.data} onPick={pickFood} onOpen={(dish) => setOpen({ dish, onPlate: false })} />
+      )}
       <Dock />
 
       {open && (

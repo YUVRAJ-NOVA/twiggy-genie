@@ -6,11 +6,13 @@ from fastapi.testclient import TestClient
 from twiggy.dataset import Allergen, VegType, load_dataset
 from twiggy.explore import Explorer
 from twiggy.main import app
+from twiggy.menu import Menu
 from twiggy.safety import Diet, is_safe
 from twiggy.settings import REPO_ROOT
 
 DATA = load_dataset(REPO_ROOT / "data")
-EXPLORER = Explorer(DATA, speed_kmh=25)
+MENU = Menu(DATA, speed_kmh=25)
+EXPLORER = Explorer(MENU)
 OPEN = {r.name for r in DATA.restaurants if r.is_open}
 
 
@@ -27,7 +29,7 @@ def test_every_dish_against_every_diet_and_allergen() -> None:
             assert dish.veg_type is not VegType.NONVEG
 
 
-@pytest.mark.parametrize("city", EXPLORER.cities)
+@pytest.mark.parametrize("city", MENU.cities)
 @pytest.mark.parametrize("diet", list(Diet))
 def test_plates_are_safe_open_and_varied(city: str, diet: Diet) -> None:
     for spice, allergen in product(range(6), Allergen):

@@ -47,23 +47,64 @@ const foodSchema = z.object({
 });
 export type FoodCard = z.infer<typeof foodSchema>;
 
+const foundSchema = z.object({
+  name: z.string(),
+  dishes: z.array(dishSchema.omit({ restaurant: true })),
+});
+const namesSchema = z.array(z.object({ id: z.string(), name: z.string(), city: z.string() }));
+
+const searchSchema = z.object({
+  matches: z.number(),
+  restaurants: z.array(foundSchema),
+  alternatives: z.array(foundSchema),
+  similar_restaurants: namesSchema,
+  closed_now: namesSchema,
+  hidden_for_safety: z.object({ diet: z.number(), allergens: z.partialRecord(z.enum(ALLERGENS), z.number()) }),
+  other_cities: z.array(z.object({ city: z.string(), matches: z.number() })),
+  suggestions: z.array(z.object({ text: z.string(), food: z.string().nullable() })),
+  change_one_limit: z.array(z.object({ limit: z.string(), value: z.number().nullable() })),
+  understood: z.object({
+    read_as: z.array(z.string()),
+    all_words_matched: z.boolean(),
+    max_price: z.number().nullable(),
+    max_minutes: z.number().nullable(),
+    sort: z.enum(["best", "cheapest", "fastest"]).nullable(),
+    unknown_words: z.array(z.string()),
+    diet: z.enum(DIETS).nullable(),
+    spicy: z.boolean().nullable(),
+    avoid: z.array(z.enum(ALLERGENS)),
+    cannot_check: z.array(z.string()),
+  }),
+});
+export type Found = z.infer<typeof searchSchema>;
+
 export type Taste = { city: string; diet: Diet; avoid: Allergen[] };
 
 type Extra = Record<string, string | number | string[] | undefined>;
 
-async function get<T>(path: string, schema: z.ZodType<T>, taste: Taste, extra: Extra = {}): Promise<T> {
+async function get<T>(path: string, schema: z.ZodType<T>, taste: Taste, extra: Extra = {}, signal?: AbortSignal): Promise<T> {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries({ ...taste, ...extra })) {
     if (value === undefined) continue;
     for (const one of Array.isArray(value) ? value : [value]) query.append(key, String(one));
   }
-  const response = await fetch(`${path}?${query}`);
+  const response = await fetch(`${path}?${query}`, { signal });
   if (!response.ok) throw new Error(`Kitchen answered ${response.status}`);
   return schema.parse(await response.json());
 }
 
 export const getPlate = (taste: Taste, extra: Extra) => get("/api/plate", plateSchema, taste, extra);
 export const getFoods = (taste: Taste) => get("/api/foods", z.array(foodSchema), taste);
+
+/** `all` brings every match instead of the best few. */
+export const search = (taste: Taste, text: string, all: boolean, signal: AbortSignal) =>
+  get(
+    "/api/search",
+    searchSchema,
+    taste,
+    { text, typing: "true", ...(all ? { restaurants: 20, dishes_each: 25 } : { restaurants: 8, dishes_each: 2 }) },
+    signal,
+  );
 
 export async function getCities(): Promise<string[]> {
   const response = await fetch("/api/status");

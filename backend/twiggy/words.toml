@@ -1,0 +1,141 @@
+# How people really type food. Add a line here to teach Genie a new word; no code change needed.
+# A test checks that everything here points to something that is really on the menu.
+
+# These words say nothing about which dish is wanted.
+ignore = [
+  "a", "am", "an", "and", "any", "aur", "best", "bhai", "chahiye", "de", "dedo", "dinner", "dish", "do", "food",
+  "family", "for", "friend", "friends", "from", "get", "give", "good", "hai", "i", "in", "ka", "ke", "khana", "ki", "ko", "koi", "kuch",
+  "that", "which", "is", "are", "can", "you", "show", "find", "have", "eat", "hungry", "bhook", "lagi", "hu",
+  "hoon", "batao", "dikhao", "milega", "kya", "accha", "achha", "acha", "yaar", "arrives", "arrive", "delivered",
+  "deliver",
+  "lunch", "more", "mangwa", "mangwao", "me", "mein", "mujhe", "my", "near", "nice", "of", "on", "or", "order",
+  "please", "se", "some", "something", "the", "to", "wala", "want", "with", "ya",
+]
+
+# Real words that only look like something on the menu ("beer" is not "biryani").
+not_sold = ["beer", "bele", "bath", "fries"]
+
+# "no peanuts", "bina anda"
+not_before = ["no", "not", "without", "dont", "avoid", "bina", "less", "kam"]
+# These carry it on: "no dairy, soy or egg"
+and_also = [",", "and", "aur", "or", "ya", "nor"]
+# "peanut free", "teekha nahi", "soy allergy"
+not_after = ["free", "nahi", "nahin", "nhi", "nai", "mat", "allergy"]
+
+# "under 300", "300 ke andar", "in 30 min"
+at_most_before = ["under", "below", "within", "less than", "max", "maximum", "upto", "up to", "not more than"]
+at_most_after = ["ke andar", "ke neeche", "ke niche", "se kam", "se neeche", "tak", "or less", "max"]
+rupees = ["₹", "rs", "rs.", "inr", "rupees", "rupee", "rupaye", "rupay", "rupya", "/-"]
+minutes = ["min", "mins", "minute", "minutes", "minat"]
+
+spicy = ["spicy", "teekha", "teekhi", "tikha", "tikhi", "hot"]
+cheap = ["cheap", "cheapest", "sasta", "saste", "sasti", "budget"]
+fast = ["fast", "fastest", "quick", "jaldi", "turant"]
+mild = ["mild", "phika", "pheeka"]
+
+# These can only make a search stricter than the person's own diet, never looser.
+[diets]
+veg = "veg"
+vegetarian = "veg"
+shakahari = "veg"
+jain = "jain"
+
+# When someone does not want one of these, it is treated as an allergy for that search.
+[allergens]
+dairy = ["dairy"]
+milk = ["dairy"]
+doodh = ["dairy"]
+egg = ["egg"]
+eggs = ["egg"]
+gluten = ["gluten"]
+wheat = ["gluten"]
+gehu = ["gluten"]
+peanut = ["peanut"]
+peanuts = ["peanut"]
+moongfali = ["peanut"]
+mungfali = ["peanut"]
+nut = ["peanut", "tree_nut"]
+nuts = ["peanut", "tree_nut"]
+cashew = ["tree_nut"]
+kaju = ["tree_nut"]
+badam = ["tree_nut"]
+almond = ["tree_nut"]
+soy = ["soy"]
+soya = ["soy"]
+shellfish = ["shellfish"]
+prawn = ["shellfish"]
+crab = ["shellfish"]
+
+# What people say -> the word on the menu.
+[same_as]
+szechwan = "schezwan"
+szechuan = "schezwan"
+karahi = "kadai"
+khichri = "khichdi"
+omelette = "egg"
+omelet = "egg"
+frankie = "kathi"
+anda = "egg"
+ande = "egg"
+murg = "chicken"
+murga = "chicken"
+murgh = "chicken"
+murgi = "chicken"
+jhinga = "prawn"
+jheenga = "prawn"
+prawns = "prawn"
+shrimp = "prawn"
+machli = "fish"
+machhli = "fish"
+macchi = "fish"
+kekda = "crab"
+gosht = "mutton"
+lamb = "mutton"
+chawal = "rice"
+chaval = "rice"
+idly = "idli"
+dosai = "dosa"
+noodle = "noodles"
+chowmein = "noodles"
+vadai = "vada"
+wada = "vada"
+golgappa = "pani puri"
+golgappe = "pani puri"
+puchka = "pani puri"
+meetha = "desserts"
+mitha = "desserts"
+mithai = "desserts"
+sweet = "desserts"
+sweets = "desserts"
+dessert = "desserts"
+chinise = "chinese"
+
+# Extra words that find a food, besides the words in its name.
+[also_called]
+egg-biryani = "rice"
+hyderabadi-chicken-biryani = "rice"
+mutton-biryani = "rice"
+paneer-biryani = "rice"
+veg-dum-biryani = "rice"
+millet-khichdi = "rice"
+bhel-puri = "chaat"
+pani-puri = "chaat golgappa"
+dabeli = "chaat"
+rogan-josh = "mutton curry"
+butter-chicken = "curry makhani"
+chettinad-chicken = "curry"
+crab-masala = "curry"
+paneer-butter-masala = "curry makhani"
+kadai-paneer = "curry"
+chole-bhature = "chana chickpea bhatura"
+dal-makhani = "daal lentil"
+chicken-kathi-roll = "wrap"
+chocolate-brownie = "cake"
+gulab-jamun = "mithai"
+rasmalai = "mithai"
+peanut-chikki = "mithai"
+masala-dosa = "breakfast"
+idli-sambar = "breakfast"
+medu-vada = "breakfast"
+rava-upma = "breakfast"
+aloo-paratha = "breakfast"

@@ -195,3 +195,6 @@ body {
   .smoke, .stamp { animation: none; }
   .ticket-dialog, .kitchen { transition: none; }
 }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

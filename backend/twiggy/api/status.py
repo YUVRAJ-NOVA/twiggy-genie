@@ -1,10 +1,9 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from twiggy.dataset import Dataset
-from twiggy.kitchen import Kitchen
+from twiggy.api.deps import OpenCounter
 from twiggy.settings import Settings, get_settings
 
 router = APIRouter(tags=["status"])
@@ -22,12 +21,6 @@ class Status(BaseModel):
     cities: list[str]
 
 
-async def get_dataset(request: Request) -> Dataset:
-    kitchen: Kitchen = request.app.state.kitchen
-    dataset, _ = await kitchen.menu()
-    return dataset
-
-
 @router.get("/health")
 async def health() -> Health:
     """Used by the hosting service to check that the server is alive."""
@@ -36,13 +29,14 @@ async def health() -> Health:
 
 @router.get("/api/status")
 async def status(
-    dataset: Annotated[Dataset, Depends(get_dataset)],
+    counter: OpenCounter,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> Status:
+    dataset = counter.menu.dataset
     return Status(
         environment=settings.environment,
         restaurants=len(dataset.restaurants),
         open_restaurants=sum(r.is_open for r in dataset.restaurants),
         dishes=len(dataset.dishes),
-        cities=sorted({r.city for r in dataset.restaurants}),
+        cities=list(counter.menu.cities),
     )

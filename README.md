@@ -2,7 +2,7 @@
 
 Order food in your own words, from Genie's web chat or any AI assistant that supports MCP. Every dish is checked against the user's diet and allergies in code, not just in the prompt.
 
-**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, and the interactive home page. Chat, cart, orders and the MCP server come next.
+**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, search that understands typos, Hindi words and "no peanuts", and the interactive home page. Chat, cart, orders and the MCP server come next.
 
 ## Run it
 
@@ -26,6 +26,16 @@ pnpm dev             # starts the backend and the website
 
 Press `Ctrl + C` to stop both.
 
+## Try the search
+
+Type `bir`, `panir under 300`, `teekha, no dairy or egg` or `पनीर` on the website, or ask the API:
+
+```
+http://127.0.0.1:8000/api/search?city=Bengaluru&diet=veg&min_spice=3&max_price=300&max_minutes=30
+```
+
+To teach it a new word, add a line to `backend/twiggy/words.toml`.
+
 ## Check it
 
 ```bash
@@ -42,7 +52,7 @@ Database tests create a temporary schema and delete it afterwards, so your data 
 | `backend/twiggy` | FastAPI backend |
 | `backend/migrations` | Every change to the database tables, in order |
 | `backend/tests` | Backend tests |
-| `web/src/kitchen` | Home page: the thali, heat slider, dock, ticket and food counter |
+| `web/src/kitchen` | Home page: the thali, heat slider, dock, ticket, search and food counter |
 | `web/src/food` | All 46 foods, drawn in code. No image files |
 | `data` | Contest dataset, unchanged |
 | `docs/DATASET.md` | What we found in the data and the rules we chose |

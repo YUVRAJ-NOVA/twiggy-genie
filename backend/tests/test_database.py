@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
@@ -60,11 +62,10 @@ async def test_newest_policy_wins_and_no_policy_means_no_sales(engine: AsyncEngi
 
 
 async def test_a_restaurant_that_closes_leaves_the_plate(engine: AsyncEngine) -> None:
-    kitchen = Kitchen(engine, fresh_seconds=0)
+    kitchen = Kitchen(engine, fresh_seconds=0, too_old_seconds=0)
 
     async def restaurants() -> set[str]:
-        _, explorer = await kitchen.menu()
-        plate = explorer.plate(
+        plate = (await kitchen.open()).explorer.plate(
             city="Pune", diet=Diet.NONVEG, avoid=[], spice=None, count=12, seed=3
         )
         return {d.restaurant for d in plate.dishes}
@@ -81,6 +82,35 @@ async def test_a_restaurant_that_closes_leaves_the_plate(engine: AsyncEngine) ->
         assert closing not in await restaurants()
     finally:
         await set_open(closing, True)
+
+
+async def test_refreshing_the_menu_never_makes_anyone_wait(engine: AsyncEngine) -> None:
+    kitchen = Kitchen(engine, fresh_seconds=0)
+    first = await kitchen.open()
+    # The old copy is served at once while a new one loads behind the scenes.
+    assert await kitchen.open() is first
+    while (newer := await kitchen.open()) is first:
+        await asyncio.sleep(0.01)
+    assert newer.menu.dataset == first.menu.dataset
+    await kitchen.close()
+
+
+async def test_a_short_database_outage_does_not_stop_the_search(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kitchen = Kitchen(engine, fresh_seconds=0)
+    first = await kitchen.open()
+
+    async def broken() -> None:
+        raise ConnectionError
+
+    monkeypatch.setattr(kitchen, "_load", broken)
+    for _ in range(3):
+        assert await kitchen.open() is first
+        await asyncio.sleep(0)
+    monkeypatch.setattr(kitchen, "_too_old_seconds", 0)
+    with pytest.raises(ConnectionError):
+        await kitchen.open()
 
 
 @pytest.mark.parametrize(

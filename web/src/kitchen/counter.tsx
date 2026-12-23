@@ -3,13 +3,23 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { FoodArt } from "@/food/food-art";
-import { ALLERGEN_LABEL, type FoodCard } from "./api";
+import { ALLERGEN_LABEL, type FoodCard, type PlateDish } from "./api";
 import { Lid } from "./icons";
+import { Results, SearchBox } from "./search";
 import { useTaste } from "./store";
 
 /** Every food Twiggy sells. The ones this person must not have sit under a lid. */
-export function Counter({ foods, onPick }: { foods: FoodCard[]; onPick: (food: string) => void }) {
+export function Counter({
+  foods,
+  onPick,
+  onOpen,
+}: {
+  foods: FoodCard[];
+  onPick: (food: string) => void;
+  onOpen: (dish: PlateDish) => void;
+}) {
   const { diet, city } = useTaste();
+  const [text, setText] = useState("");
   const [asked, setAsked] = useState<string | null>(null);
   const safe = foods.filter((f) => !f.blocked).length;
 
@@ -43,6 +53,10 @@ export function Counter({ foods, onPick }: { foods: FoodCard[]; onPick: (food: s
           </span>
         </h2>
 
+        <SearchBox text={text} onChange={setText} />
+        {text.trim() ? (
+          <Results key={city} text={text} onChange={setText} onOpen={onOpen} />
+        ) : (
         <ul className="mt-10 grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-5 sm:gap-x-7 lg:grid-cols-7">
           {foods.map((f, i) => (
             <li key={f.food}>
@@ -90,6 +104,7 @@ export function Counter({ foods, onPick }: { foods: FoodCard[]; onPick: (food: s
             </li>
           ))}
         </ul>
+        )}
       </div>
     </section>
   );

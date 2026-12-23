@@ -8,6 +8,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from twiggy.tables import PolicyRow
 
+Weight = Annotated[float, Field(ge=0, le=1)]
+
+
+class Ranking(BaseModel):
+    """How much each thing counts when safe dishes are put in order."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    dish_rating: Weight = 0.45
+    restaurant_rating: Weight = 0.2
+    speed: Weight = 0.2
+    price: Weight = 0.15
+
 
 class Policies(BaseModel):
     """The defaults here are only the first version that gets saved."""
@@ -18,6 +31,7 @@ class Policies(BaseModel):
     spicy_from: Annotated[int, Field(ge=1, le=5)] = 3
     ask_again_above: Annotated[int, Field(gt=0)] = 2000
     confirmation_minutes: Annotated[int, Field(gt=0, le=60)] = 5
+    ranking: Ranking = Ranking()
 
 
 class PoliciesMissing(RuntimeError):

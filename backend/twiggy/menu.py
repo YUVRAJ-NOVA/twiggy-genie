@@ -1,0 +1,79 @@
+"""The menu in memory, with everything searching needs worked out once."""
+
+import re
+from dataclasses import dataclass
+from functools import cached_property
+
+from twiggy.dataset import Dataset, Dish, Restaurant
+from twiggy.delivery import Point, city_centre, delivery_minutes, distance_km
+
+_SIZE = re.compile(r" \((?:Combo|Large|Regular|Special)\)$")
+
+
+def food_name(dish: Dish) -> str:
+    """Masala Dosa (Large) and Masala Dosa are the same food."""
+    return _SIZE.sub("", dish.name)
+
+
+def slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+@dataclass(frozen=True, slots=True)
+class Item:
+    dish: Dish
+    restaurant: Restaurant
+    food: str  # The slug, for example "masala-dosa".
+
+
+class Menu:
+    def __init__(self, dataset: Dataset, speed_kmh: float) -> None:
+        self.dataset = dataset
+        self._speed = speed_kmh
+        by_id = {r.id: r for r in dataset.restaurants}
+        self.items = tuple(
+            Item(d, by_id[d.restaurant_id], slug(food_name(d))) for d in dataset.dishes
+        )
+
+    @cached_property
+    def cities(self) -> tuple[str, ...]:
+        return tuple(sorted({r.city for r in self.dataset.restaurants}))
+
+    @cached_property
+    def foods(self) -> dict[str, str]:
+        """Slug to name, in alphabetical order."""
+        return {slug(n): n for n in sorted({food_name(d) for d in self.dataset.dishes})}
+
+    @cached_property
+    def _centres(self) -> dict[str, Point]:
+        return {
+            city: city_centre(r for r in self.dataset.restaurants if r.city == city)
+            for city in self.cities
+        }
+
+    @cached_property
+    def _on_sale(self) -> dict[str, tuple[Item, ...]]:
+        return {
+            city: tuple(i for i in self.items if i.restaurant.city == city and i.restaurant.is_open)
+            for city in self.cities
+        }
+
+    def on_sale(self, city: str) -> tuple[Item, ...]:
+        """Only open restaurants. A closed one can never be found, so it can never be ordered."""
+        return self._on_sale[city]
+
+    def closed(self, city: str) -> list[Item]:
+        """Only to say "that restaurant is closed". Never offer these."""
+        return [i for i in self.items if i.restaurant.city == city and not i.restaurant.is_open]
+
+    def travel_km(self, city: str, home: Point | None = None) -> dict[str, float]:
+        """Kilometres to each restaurant from home, or from the city centre without an address."""
+        start = home or self._centres[city]
+        return {
+            r.id: distance_km(start, Point(r.lat, r.lng))
+            for r in self.dataset.restaurants
+            if r.city == city
+        }
+
+    def minutes(self, item: Item, km: dict[str, float]) -> int:
+        return delivery_minutes(item.dish.prep_minutes, km[item.restaurant.id], self._speed)

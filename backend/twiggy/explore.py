@@ -1,27 +1,14 @@
 """Picks dishes for the home page: six different foods at once, and the wall of all foods."""
 
 import random
-import re
 from collections.abc import Collection
 from enum import StrEnum
-from functools import cached_property
 
 from pydantic import BaseModel
 
-from twiggy.dataset import Allergen, Dataset, Dish, Restaurant, VegType
-from twiggy.delivery import Point, city_centre, delivery_minutes, distance_km
+from twiggy.dataset import Allergen, VegType
+from twiggy.menu import Item, Menu
 from twiggy.safety import Diet, fits_diet, is_safe
-
-_SIZE = re.compile(r" \((?:Combo|Large|Regular|Special)\)$")
-
-
-def food_name(dish: Dish) -> str:
-    """Masala Dosa (Large) and Masala Dosa are the same food."""
-    return _SIZE.sub("", dish.name)
-
-
-def slug(name: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
 class PlateDish(BaseModel):
@@ -57,33 +44,8 @@ class FoodCard(BaseModel):
 
 
 class Explorer:
-    def __init__(self, dataset: Dataset, speed_kmh: float) -> None:
-        self._dataset = dataset
-        self._speed = speed_kmh
-        self._restaurants = {r.id: r for r in dataset.restaurants}
-        self._minutes = self._delivery_times()
-
-    @cached_property
-    def cities(self) -> list[str]:
-        return sorted({r.city for r in self._dataset.restaurants})
-
-    def _delivery_times(self) -> dict[str, int]:
-        by_city: dict[str, list[Restaurant]] = {}
-        for r in self._dataset.restaurants:
-            by_city.setdefault(r.city, []).append(r)
-        centre = {city: city_centre(rs) for city, rs in by_city.items()}
-        km = {
-            r.id: distance_km(centre[r.city], Point(r.lat, r.lng))
-            for r in self._dataset.restaurants
-        }
-        return {
-            d.id: delivery_minutes(d.prep_minutes, km[d.restaurant_id], self._speed)
-            for d in self._dataset.dishes
-        }
-
-    def _on_sale(self, city: str) -> list[Dish]:
-        open_here = {r.id for r in self._dataset.restaurants if r.city == city and r.is_open}
-        return [d for d in self._dataset.dishes if d.restaurant_id in open_here]
+    def __init__(self, menu: Menu) -> None:
+        self._menu = menu
 
     def plate(
         self,
@@ -99,46 +61,48 @@ class Explorer:
         skip: Collection[str] = (),
     ) -> Plate:
         options = [
-            d
-            for d in self._on_sale(city)
-            if is_safe(d, diet, avoid)
-            and (food is None or slug(food_name(d)) == food)
-            and slug(food_name(d)) not in skip
+            i
+            for i in self._menu.on_sale(city)
+            if is_safe(i.dish, diet, avoid)
+            and (food is None or i.food == food)
+            and i.food not in skip
         ]
 
         # Closest to the wanted spice first; then good ratings, with a little luck for variety.
         luck = random.Random(seed)  # noqa: S311 - not used for security
         ranked = sorted(
             options,
-            key=lambda d: (
-                0 if spice is None else abs(d.spice_level - spice),
-                -(d.rating + luck.uniform(0, 2.5)),
+            key=lambda i: (
+                0 if spice is None else abs(i.dish.spice_level - spice),
+                -(i.dish.rating + luck.uniform(0, 2.5)),
             ),
         )
         # Dishes already on the plate stay if they still fit, so only the wrong ones change.
         chosen = {
-            food_name(d): d
-            for d in options
-            if d.id in keep and (spice is None or d.spice_level == spice)
+            i.food: i
+            for i in options
+            if i.dish.id in keep and (spice is None or i.dish.spice_level == spice)
         }
-        for dish in ranked:
+        for item in ranked:
             if len(chosen) == count:
                 break
-            chosen.setdefault(food_name(dish), dish)
+            chosen.setdefault(item.food, item)
 
+        km = self._menu.travel_km(city)
         return Plate(
-            dishes=[self._card(d) for d in chosen.values()],
-            exact_spice=spice is None or all(d.spice_level == spice for d in chosen.values()),
+            dishes=[self._card(i, km) for i in chosen.values()],
+            exact_spice=spice is None or all(i.dish.spice_level == spice for i in chosen.values()),
         )
 
-    def _card(self, d: Dish) -> PlateDish:
+    def _card(self, item: Item, km: dict[str, float]) -> PlateDish:
+        d = item.dish
         return PlateDish(
             id=d.id,
-            food=slug(food_name(d)),
+            food=item.food,
             name=d.name,
-            restaurant=self._restaurants[d.restaurant_id].name,
+            restaurant=item.restaurant.name,
             price=d.price,
-            minutes=self._minutes[d.id],
+            minutes=self._menu.minutes(item, km),
             spice=d.spice_level,
             rating=d.rating,
             veg_type=d.veg_type,
@@ -146,16 +110,19 @@ class Explorer:
         )
 
     def foods(self, *, city: str, diet: Diet, avoid: Collection[Allergen]) -> list[FoodCard]:
-        here: dict[str, list[Dish]] = {}
-        for d in self._on_sale(city):
-            here.setdefault(food_name(d), []).append(d)
-        every = sorted({food_name(d) for d in self._dataset.dishes})
-        return [self._food_card(name, here.get(name, []), diet, avoid) for name in every]
+        here: dict[str, list[Item]] = {}
+        for item in self._menu.on_sale(city):
+            here.setdefault(item.food, []).append(item)
+        return [
+            self._food_card(food, name, here.get(food, []), diet, avoid)
+            for food, name in self._menu.foods.items()
+        ]
 
     @staticmethod
     def _food_card(
-        name: str, dishes: list[Dish], diet: Diet, avoid: Collection[Allergen]
+        food: str, name: str, items: list[Item], diet: Diet, avoid: Collection[Allergen]
     ) -> FoodCard:
+        dishes = [i.dish for i in items]
         safe = [d for d in dishes if is_safe(d, diet, avoid)]
         blocked: Blocked | None = None
         by: list[Allergen] = []
@@ -169,7 +136,7 @@ class Explorer:
                 blocked = Blocked.ALLERGEN
                 by = sorted({a for d in right_diet for a in d.allergens if a in avoid})
         return FoodCard(
-            food=slug(name),
+            food=food,
             name=name,
             blocked=blocked,
             blocked_by=by,

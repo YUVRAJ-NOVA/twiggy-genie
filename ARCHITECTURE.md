@@ -22,4 +22,16 @@ Browser -> Next.js website (web) -> FastAPI backend (backend) -> Postgres
 
 **Business rules have versions.** The newest row in `policies` applies. If there is none, the backend refuses to start instead of guessing.
 
-**Browsing uses a copy of the menu that is at most 30 seconds old.** This keeps the home page fast. Carts and orders will check the database itself.
+**Browsing uses a copy of the menu in memory.** After 30 seconds the next visitor starts a refresh in the background, so nobody who is typing waits for the database. If the database is down, the old copy is used for up to 5 minutes. Carts and orders will check the database itself.
+
+**Search is ordinary code, not AI.** The menu has 46 foods, so a word list and typo matching (RapidFuzz) answer in a few milliseconds, cost nothing and give the same answer every time. The AI will turn a sentence into filters; it will not decide which dishes match.
+
+**Typed words can only make a search safer.** "Jain" or "no egg" adds to the person's own diet and allergies. Nothing typed can remove one.
+
+**A word may be unfinished.** While someone types, "bir" already means biryani. Bad news such as "not found" waits until they stop for 0.7 seconds. AI assistants send finished words, so for them this is off. A test types every dish, cuisine, restaurant and Hindi word letter by letter and fails if any step loses it.
+
+**Spelling is matched by sound.** "Panir", "chikan", "vadapav" and "पनीर" all work, and "no penuts" still removes peanuts. Words that only look similar, such as "beer" and biryani, are listed in `words.toml` and never guessed.
+
+**An empty result explains itself.** Every limit is a separate test, so the search can lift one at a time and say, for example, "raise the price to 184 and you get 3 dishes". It never offers to lift diet, allergies or opening status. Random tests check that this advice is true.
+
+**It does not guess.** "Spice House 7" does not exist, so the search returns similar names. The menu has no data about onion, so "no onion" is reported as something it cannot check.
