@@ -71,6 +71,7 @@ def test_foods_explain_why_they_are_blocked() -> None:
     assert cards["egg-biryani"].blocked == "not_here"
 
 
+@pytest.mark.usefixtures("database")
 def test_bad_requests_are_refused() -> None:
     with TestClient(app) as client:
         good = {"city": "Pune", "diet": "veg"}

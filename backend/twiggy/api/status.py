@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
 from twiggy.dataset import Dataset
+from twiggy.kitchen import Kitchen
 from twiggy.settings import Settings, get_settings
 
 router = APIRouter(tags=["status"])
@@ -21,8 +22,9 @@ class Status(BaseModel):
     cities: list[str]
 
 
-def get_dataset(request: Request) -> Dataset:
-    dataset: Dataset = request.app.state.dataset
+async def get_dataset(request: Request) -> Dataset:
+    kitchen: Kitchen = request.app.state.kitchen
+    dataset, _ = await kitchen.menu()
     return dataset
 
 

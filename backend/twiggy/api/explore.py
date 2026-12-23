@@ -4,21 +4,23 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from twiggy.dataset import Allergen
 from twiggy.explore import Explorer, FoodCard, Plate
+from twiggy.kitchen import Kitchen
 from twiggy.safety import Diet
 
 router = APIRouter(prefix="/api", tags=["explore"])
 
 
-def get_explorer(request: Request) -> Explorer:
-    explorer: Explorer = request.app.state.explorer
+async def get_explorer(request: Request) -> Explorer:
+    kitchen: Kitchen = request.app.state.kitchen
+    _, explorer = await kitchen.menu()
     return explorer
 
 
-Kitchen = Annotated[Explorer, Depends(get_explorer)]
+Menu = Annotated[Explorer, Depends(get_explorer)]
 Avoid = Annotated[list[Allergen], Query(default_factory=list)]
 
 
-def known_city(explorer: Kitchen, city: str) -> str:
+def known_city(explorer: Menu, city: str) -> str:
     if city not in explorer.cities:
         raise HTTPException(404, f"Twiggy is not in {city} yet. Try: {', '.join(explorer.cities)}")
     return city
@@ -29,7 +31,7 @@ City = Annotated[str, Depends(known_city)]
 
 @router.get("/plate")
 async def plate(
-    explorer: Kitchen,
+    explorer: Menu,
     city: City,
     diet: Diet,
     avoid: Avoid,
@@ -55,6 +57,6 @@ async def plate(
 
 
 @router.get("/foods")
-async def foods(explorer: Kitchen, city: City, diet: Diet, avoid: Avoid) -> list[FoodCard]:
+async def foods(explorer: Menu, city: City, diet: Diet, avoid: Avoid) -> list[FoodCard]:
     """Every food on Twiggy, and why it is blocked for this person if it is."""
     return explorer.foods(city=city, diet=diet, avoid=avoid)

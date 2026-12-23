@@ -1,6 +1,9 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from twiggy.main import app
+
+pytestmark = pytest.mark.usefixtures("database")
 
 
 def test_server_is_alive() -> None:

@@ -17,10 +17,11 @@ class Settings(BaseSettings):
 
     environment: Literal["development", "test", "production"] = "development"
     data_dir: Path = REPO_ROOT / "data"
-    travel_speed_kmh: float = Field(default=25, gt=0)
 
     # SecretStr keeps these out of logs and error messages.
     database_url: SecretStr | None = None
+    # Tests work in their own temporary schema, so they never touch real data.
+    database_schema: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_]*$")
     gemini_api_key: SecretStr | None = None
 
     @field_validator("database_url", "gemini_api_key", mode="before")

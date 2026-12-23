@@ -4,9 +4,13 @@ version = "0.1.0"
 description = "Twiggy Commerce API, MCP server and safety engine"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "certifi>=2026.11.20",
     "fastapi",
     "pydantic",
     "pydantic-settings",
+    "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn[standard]",
 ]
 
@@ -35,7 +39,13 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101"]
+"migrations/versions/*" = ["E501"]
 
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
+
+[tool.alembic]
+script_location = "%(here)s/migrations"
+prepend_sys_path = ["%(here)s"]
+file_template = "%%(year)d%%(month).2d%%(day).2d_%%(slug)s"

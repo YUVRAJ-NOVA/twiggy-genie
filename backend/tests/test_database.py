@@ -1,0 +1,118 @@
+import pytest
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import Connection, text, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from twiggy import setup_db
+from twiggy.catalogue import count_rows
+from twiggy.db import clean_url, session_scope
+from twiggy.kitchen import Kitchen
+from twiggy.policies import Policies, PoliciesMissing, current_policies, save_policies
+from twiggy.safety import Diet
+from twiggy.settings import Settings, get_settings
+from twiggy.tables import RestaurantRow, Table
+
+pytestmark = pytest.mark.anyio
+
+
+async def test_loading_twice_changes_nothing(engine: AsyncEngine, database: Settings) -> None:
+    await setup_db.migrate(engine)
+    await setup_db.seed(engine, database)
+    async with session_scope(engine) as session:
+        assert await count_rows(session) == (120, 3000)
+        assert await session.scalar(text("SELECT count(*) FROM policies")) == 1
+
+
+async def test_migrations_match_the_tables_in_code(engine: AsyncEngine) -> None:
+    def differences(connection: Connection) -> list[object]:
+        return list(compare_metadata(MigrationContext.configure(connection), Table.metadata))
+
+    async with engine.connect() as connection:
+        assert await connection.run_sync(differences) == []
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "allergens = '{mystery}'",
+        "allergens = NULL",
+        "veg_type = 'veg', allergens = '{egg}'",
+        "veg_type = 'nonveg', jain_friendly = true",
+        "price = 0",
+        "restaurant_id = 'R999'",
+    ],
+)
+async def test_postgres_itself_refuses_unsafe_dishes(engine: AsyncEngine, damage: str) -> None:
+    with pytest.raises(IntegrityError):
+        async with session_scope(engine) as session:
+            await session.execute(text(f"UPDATE dishes SET {damage} WHERE id = 'D0001'"))  # noqa: S608
+
+
+async def test_newest_policy_wins_and_no_policy_means_no_sales(engine: AsyncEngine) -> None:
+    with pytest.raises(PoliciesMissing):  # Raising also rolls everything back.
+        async with session_scope(engine) as session:
+            await save_policies(session, Policies(ask_again_above=1500))
+            assert (await current_policies(session)).ask_again_above == 1500
+            await session.execute(text("DELETE FROM policies"))
+            await current_policies(session)
+
+
+async def test_a_restaurant_that_closes_leaves_the_plate(engine: AsyncEngine) -> None:
+    kitchen = Kitchen(engine, fresh_seconds=0)
+
+    async def restaurants() -> set[str]:
+        _, explorer = await kitchen.menu()
+        plate = explorer.plate(
+            city="Pune", diet=Diet.NONVEG, avoid=[], spice=None, count=12, seed=3
+        )
+        return {d.restaurant for d in plate.dishes}
+
+    async def set_open(name: str, is_open: bool) -> None:
+        async with session_scope(engine) as session:
+            await session.execute(
+                update(RestaurantRow).where(RestaurantRow.name == name).values(is_open=is_open)
+            )
+
+    closing = min(await restaurants())
+    await set_open(closing, False)
+    try:
+        assert closing not in await restaurants()
+    finally:
+        await set_open(closing, True)
+
+
+@pytest.mark.parametrize(
+    ("given", "host", "tls"),
+    [
+        (
+            "postgresql://u:p%40ss@ep-a-1-pooler.ap-southeast-1.aws.neon.tech/db"
+            "?sslmode=require&channel_binding=require",
+            "ep-a-1.ap-southeast-1.aws.neon.tech",
+            True,
+        ),
+        ("  'postgres://u:p%40ss@ep-a-1.x.aws.neon.tech/db' ", "ep-a-1.x.aws.neon.tech", True),
+        ("postgresql://u:p%40ss@127.0.0.1:5432/db", "127.0.0.1", False),
+    ],
+)
+async def test_accepts_the_address_as_neon_shows_it(given: str, host: str, tls: bool) -> None:
+    url, use_tls = clean_url(given)
+    assert (url.host, url.password, url.database, use_tls) == (host, "p@ss", "db", tls)
+    assert url.drivername == "postgresql+asyncpg"
+    assert not url.query
+
+
+@pytest.mark.parametrize("address", ["postgresql://me:hunter2@127.0.0.1:1/db", "", "hunter2"])
+def test_setup_explains_problems_without_showing_the_password(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], address: str
+) -> None:
+    monkeypatch.setenv("TWIGGY_DATABASE_URL", address)
+    get_settings.cache_clear()
+    try:
+        assert setup_db.main() == 1
+    finally:
+        get_settings.cache_clear()
+    output = "".join(capsys.readouterr())
+    assert "TWIGGY_DATABASE_URL" in output
+    assert "hunter2" not in output

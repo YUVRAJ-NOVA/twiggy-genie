@@ -7,6 +7,7 @@
     "dev": "concurrently --kill-others --names api,web --prefix-colors green,yellow \"pnpm:dev:api\" \"pnpm:dev:web\"",
     "dev:api": "uv run --directory backend uvicorn twiggy.main:app --reload --host 127.0.0.1 --port 8000",
     "dev:web": "pnpm --filter web dev",
+    "db:setup": "uv run --directory backend python -m twiggy.setup_db",
     "data:check": "uv run --directory backend python -m twiggy.dataset",
     "check": "pnpm check:api && pnpm check:web",
     "check:api": "uv run --directory backend ruff check . && uv run --directory backend ruff format --check . && uv run --directory backend mypy twiggy && uv run --directory backend pytest",

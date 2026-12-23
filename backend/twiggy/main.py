@@ -4,18 +4,21 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from twiggy.api import explore, status
-from twiggy.dataset import load_dataset
-from twiggy.explore import Explorer
+from twiggy.db import create_engine
+from twiggy.kitchen import Kitchen
 from twiggy.settings import get_settings
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    # Bad data stops the server from starting at all.
-    settings = get_settings()
-    app.state.dataset = load_dataset(settings.data_dir)
-    app.state.explorer = Explorer(app.state.dataset, settings.travel_speed_kmh)
-    yield
+    engine = create_engine(get_settings())
+    try:
+        app.state.kitchen = Kitchen(engine)
+        # Load the menu now: a missing or damaged database stops the server from starting.
+        await app.state.kitchen.menu()
+        yield
+    finally:
+        await engine.dispose()
 
 
 app = FastAPI(title="Twiggy Commerce API", version="0.1.0", lifespan=lifespan)

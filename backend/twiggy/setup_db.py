@@ -1,0 +1,75 @@
+"""pnpm db:setup: create or update the tables, load the dataset, then compare the two."""
+
+import asyncio
+import sys
+import time
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import Connection, select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from twiggy.catalogue import read_catalogue, save_catalogue
+from twiggy.dataset import load_dataset
+from twiggy.db import DatabaseNotSet, create_engine, session_scope
+from twiggy.policies import Policies, save_policies
+from twiggy.settings import REPO_ROOT, Settings, get_settings
+from twiggy.tables import PolicyRow
+
+
+def _upgrade(connection: Connection) -> None:
+    config = Config(toml_file=REPO_ROOT / "backend" / "pyproject.toml")
+    config.attributes["connection"] = connection
+    command.upgrade(config, "head")
+
+
+async def migrate(engine: AsyncEngine) -> None:
+    async with engine.begin() as connection:
+        await connection.run_sync(_upgrade)
+
+
+async def seed(engine: AsyncEngine, settings: Settings) -> tuple[int, int]:
+    data = load_dataset(settings.data_dir)
+    async with session_scope(engine) as session:
+        await save_catalogue(session, data)
+        if await session.scalar(select(PolicyRow.version).limit(1)) is None:
+            await save_policies(session, Policies())
+    async with session_scope(engine) as session:
+        if await read_catalogue(session) != data:
+            raise RuntimeError("The database does not match the dataset files.")
+    return len(data.restaurants), len(data.dishes)
+
+
+async def run() -> None:
+    started = time.perf_counter()
+    settings = get_settings()
+    engine = create_engine(settings)
+    try:
+        await migrate(engine)
+        print("Tables are ready.")
+        restaurants, dishes = await seed(engine, settings)
+    finally:
+        await engine.dispose()
+    print(f"Loaded {restaurants} restaurants and {dishes} dishes.")
+    print("Read everything back: it matches the dataset exactly.")
+    print(f"Done in {time.perf_counter() - started:.1f} seconds.")
+
+
+def main() -> int:
+    try:
+        asyncio.run(run())
+    except DatabaseNotSet as problem:
+        print(problem)
+        return 1
+    except (OSError, SQLAlchemyError) as problem:
+        # The address holds a password, so print only the kind of problem.
+        cause = getattr(problem, "orig", None) or problem
+        print(f"Could not use the database: {type(cause).__name__}.")
+        print("Check TWIGGY_DATABASE_URL in .env, and your internet connection.")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

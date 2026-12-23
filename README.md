@@ -2,14 +2,20 @@
 
 Order food in your own words, from Genie's web chat or any AI assistant that supports MCP. Every dish is checked against the user's diet and allergies in code, not just in the prompt.
 
-**Status:** under construction. Working today: dataset checks, diet and allergen rules tested on every dish, and the interactive home page. Chat, cart, orders and the MCP server come next.
+**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, and the interactive home page. Chat, cart, orders and the MCP server come next.
 
 ## Run it
 
 You need [Git](https://git-scm.com), [uv](https://docs.astral.sh/uv/), Node.js 22 or newer, and pnpm.
 
+You also need a free Postgres database. On [Neon](https://neon.com), create a project (Singapore is closest to India), press **Connect** and copy the connection string.
+
+1. Copy `.env.example` to `.env` and paste the string after `TWIGGY_DATABASE_URL=`.
+2. Run:
+
 ```bash
-pnpm run bootstrap   # installs everything (first time only)
+pnpm run bootstrap   # installs everything
+pnpm db:setup        # creates the tables and loads the dataset; safe to run again
 pnpm dev             # starts the backend and the website
 ```
 
@@ -27,13 +33,14 @@ pnpm data:check      # reads the dataset and reports what is in it
 pnpm check           # code style, types, tests and website build
 ```
 
-GitHub runs the same checks on every push.
+Database tests create a temporary schema and delete it afterwards, so your data is never touched. GitHub runs the same checks on every push.
 
 ## Where things are
 
 | Folder | What it holds |
 | --- | --- |
 | `backend/twiggy` | FastAPI backend |
+| `backend/migrations` | Every change to the database tables, in order |
 | `backend/tests` | Backend tests |
 | `web/src/kitchen` | Home page: the thali, heat slider, dock, ticket and food counter |
 | `web/src/food` | All 46 foods, drawn in code. No image files |
@@ -42,4 +49,4 @@ GitHub runs the same checks on every push.
 
 ## Settings
 
-Copy `.env.example` to `.env`. No values are needed yet. `.env` is ignored by Git; never commit keys.
+Secrets live in `.env`, which Git ignores. Business rules, such as the amount above which Genie asks again, live in the `policies` table. Each change adds a new version, so old rules are never lost.
