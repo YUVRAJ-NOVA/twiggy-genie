@@ -1,0 +1,19 @@
+{
+  "name": "twiggy-genie",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "bootstrap": "pnpm install && uv sync --directory backend",
+    "dev": "concurrently --kill-others --names api,web --prefix-colors green,yellow \"pnpm:dev:api\" \"pnpm:dev:web\"",
+    "dev:api": "uv run --directory backend uvicorn twiggy.main:app --reload --host 127.0.0.1 --port 8000",
+    "dev:web": "pnpm --filter web dev",
+    "data:check": "uv run --directory backend python -m twiggy.dataset",
+    "check": "pnpm check:api && pnpm check:web",
+    "check:api": "uv run --directory backend ruff check . && uv run --directory backend ruff format --check . && uv run --directory backend mypy twiggy && uv run --directory backend pytest",
+    "check:web": "pnpm --filter web lint && pnpm --filter web typecheck && pnpm --filter web build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  },
+  "packageManager": "pnpm@10.28.0"
+}

@@ -1,0 +1,197 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-coal: #1d1410;
+  --color-heat: var(--heat);
+  --color-heat-deep: var(--heat-deep);
+  --font-sans: "Hind", system-ui, sans-serif;
+  --font-display: "Anek Latin Variable", "Hind", system-ui, sans-serif;
+  --font-modak: "Modak", "Anek Latin Variable", system-ui, sans-serif;
+}
+
+/* Registered as colours so the whole page can glide from cool to hot. */
+@property --heat {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffc72c;
+}
+@property --heat-deep {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f0a500;
+}
+
+body {
+  background: #1d1410;
+  color: #1d1410;
+  font-family: var(--font-sans);
+}
+
+.kitchen {
+  background: var(--heat);
+  transition:
+    --heat 0.6s ease-out,
+    --heat-deep 0.6s ease-out,
+    color 0.3s;
+}
+.kitchen[data-heat="0"] { --heat: #a9e0d0; --heat-deep: #7fc6b2; }
+.kitchen[data-heat="1"] { --heat: #cfe35c; --heat-deep: #abc230; }
+.kitchen[data-heat="2"] { --heat: #ffc72c; --heat-deep: #f0a500; }
+.kitchen[data-heat="3"] { --heat: #ff9a26; --heat-deep: #e87708; }
+.kitchen[data-heat="4"] { --heat: #fb5f33; --heat-deep: #d63f14; }
+.kitchen[data-heat="5"] { --heat: #c9141f; --heat-deep: #970912; color: #fff4dc; }
+
+/* ---------- first screen ---------- */
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: calc(100svh - 56px);
+  padding: 0 1rem 9.5rem;
+}
+.word {
+  height: 22vw;
+  margin-top: 0.5rem;
+  font-size: 34vw;
+  line-height: 0.95;
+  color: #fff;
+}
+.plate {
+  position: relative;
+  /* Leaves room for the word, the slider and the dock on short phones. */
+  width: min(100%, 100svh - 22vw - 322px, 640px);
+  min-width: 210px;
+  margin: auto;
+}
+.ask {
+  order: 3;
+  width: 100%;
+  max-width: 27rem;
+}
+.ask { text-align: center; }
+
+@media (min-width: 900px) {
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(20rem, 5fr) 7fr;
+    align-items: center;
+    gap: 2vw;
+    min-height: calc(100svh - 68px);
+    max-width: 1500px;
+    margin: 0 auto;
+    padding: 0 3vw 7.5rem;
+  }
+  .word {
+    position: absolute;
+    top: calc(4rem + 0.1em);
+    left: max(3vw, 50vw - 750px + 3vw);
+    height: auto;
+    margin: 0;
+    font-size: min(24vw, 44svh, 400px);
+  }
+  .plate {
+    grid-column: 2;
+    grid-row: 1;
+    width: min(100%, calc(100svh - 170px));
+  }
+  .ask {
+    order: 0;
+    align-self: end;
+    padding-bottom: 1.5rem;
+  }
+  .ask { text-align: left; }
+}
+
+/* ---------- materials ---------- */
+
+.steel {
+  background: conic-gradient(
+    from 20deg,
+    #e9eef0, #c3cdd1 9%, #f7f9fa 17%, #cdd6d9 27%, #e4eaec 36%, #b9c4c8 47%,
+    #eef2f3 56%, #c6d0d3 66%, #fafbfc 75%, #ccd5d8 86%, #e9eef0
+  );
+}
+
+.smoke { animation: smoke 2.6s ease-in-out infinite; transform-origin: 50% 20px; }
+@keyframes smoke {
+  0%, 100% { transform: translateY(2px) scaleY(0.8); opacity: 0.55; }
+  50% { transform: translateY(-3px) scaleY(1.15); opacity: 1; }
+}
+
+.focus-ring:focus-visible {
+  outline: 4px solid #1d1410;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff;
+}
+
+.dock-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  border-radius: 1rem;
+  padding: 4px 2px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+@media (min-width: 640px) {
+  label.dock-item { flex-direction: column; min-height: 56px; }
+}
+.dock-item:has(:focus-visible) { outline: 3px solid #1d1410; }
+
+/* ---------- ticket ---------- */
+
+.ticket-dialog {
+  width: min(100vw - 1.5rem, 25rem);
+  max-height: 100dvh;
+  margin: auto auto 0.75rem;
+  overflow: visible;
+  background: none;
+  color: #1d1410;
+  transition: transform 0.42s cubic-bezier(0.2, 1.25, 0.4, 1), opacity 0.2s;
+}
+.ticket-dialog::backdrop { background: #1d1410b3; }
+@starting-style {
+  .ticket-dialog[open] { transform: translateY(70%); opacity: 0; }
+}
+@media (min-width: 640px) {
+  .ticket-dialog { margin: auto; }
+}
+
+/* The torn bottom edge of a kitchen order ticket. */
+.ticket {
+  --tooth: 14px;
+  background: #fffdf8;
+  border-radius: 1.25rem 1.25rem 0 0;
+  padding-bottom: calc(1.5rem + var(--tooth) / 2);
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) / 2) no-repeat,
+    conic-gradient(from -45deg at bottom, #000 90deg, #0000 0) bottom left / var(--tooth)
+      calc(var(--tooth) / 2) repeat-x;
+}
+
+.stamp {
+  position: absolute;
+  top: 0.5rem;
+  right: 0;
+  padding: 0.35rem 0.8rem 0.2rem;
+  border: 4px double #12803c;
+  border-radius: 0.6rem;
+  color: #12803c;
+  font: 700 1.35rem/1.1 var(--font-display);
+  transform: rotate(-11deg);
+  animation: stamp 0.35s 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+@keyframes stamp {
+  from { transform: rotate(-24deg) scale(2.6); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smoke, .stamp { animation: none; }
+  .ticket-dialog, .kitchen { transition: none; }
+}

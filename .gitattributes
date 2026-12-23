@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.ico binary
+*.png binary
+*.woff2 binary
+# keep the contest files byte for byte
+data/* -text

@@ -1,0 +1,26 @@
+# secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+
+# node
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# editors and systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
