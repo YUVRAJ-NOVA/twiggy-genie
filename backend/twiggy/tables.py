@@ -1,4 +1,4 @@
-"""Our own database tables. Orders join in their own phase.
+"""Our own database tables.
 
 The rules here repeat what the loader checks. If any other code ever writes a contradictory
 dish, Postgres itself refuses it.
@@ -6,6 +6,7 @@ dish, Postgres itself refuses it.
 
 import uuid
 from datetime import datetime
+from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import (
@@ -27,8 +28,8 @@ from twiggy.dataset import Allergen, VegType
 from twiggy.safety import Diet
 
 
-def _sql_list(values: type[Allergen] | type[VegType] | type[Diet]) -> str:
-    return ", ".join(f"'{v.value}'" for v in values)
+def _sql_list(values: type[StrEnum]) -> str:
+    return ", ".join(f"'{v.value}'" for v in values.__members__.values())
 
 
 class Base(DeclarativeBase):
@@ -257,3 +258,93 @@ class CartItemRow(Base):
     added_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.clock_timestamp()
     )
+
+
+class ConfirmationRow(Base):
+    """One bill that was shown. Its id works once, for a few minutes, for exactly that bill."""
+
+    __tablename__ = "confirmations"
+    __table_args__ = (
+        CheckConstraint("total > 0", name="total"),
+        CheckConstraint("expires_at <= created_at + interval '1 hour'", name="short_life"),
+        Index("ix_confirmations_user_id", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    hash: Mapped[str] = mapped_column(Text, unique=True)
+    fingerprint: Mapped[str] = mapped_column(
+        Text, comment="Of the dishes, amounts, prices, address and rules that were shown"
+    )
+    total: Mapped[int]
+    made_by: Mapped[str] = mapped_column(Text, comment="website, or the name of a key")
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
+    asked_at: Mapped[datetime | None] = mapped_column(
+        TIMESTAMP(timezone=True), comment="When a second yes was asked for, for a large amount"
+    )
+    used_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+
+
+class OrderStatus(StrEnum):
+    PLACED = "PLACED"
+    ACCEPTED = "ACCEPTED"
+    PREPARING = "PREPARING"
+    OUT_FOR_DELIVERY = "OUT_FOR_DELIVERY"
+    DELIVERED = "DELIVERED"
+    CANCELLED = "CANCELLED"
+
+
+class OrderRow(Base):
+    """Names, prices and the address are copied, so an old order never changes with the menu.
+
+    A trigger accepts an order only together with an unused confirmation. See the migration.
+    """
+
+    __tablename__ = "orders"
+    __table_args__ = (
+        CheckConstraint(f"status IN ({_sql_list(OrderStatus)})", name="status"),
+        CheckConstraint("total > 0", name="total"),
+        UniqueConstraint("id", "user_id"),
+        Index("ix_orders_newest", "user_id", text("placed_at DESC")),
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True, comment="Short, to read out loud")
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    confirmation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("confirmations.id"), unique=True)
+    status: Mapped[str] = mapped_column(Text, server_default=OrderStatus.PLACED.value)
+    restaurant_id: Mapped[str] = mapped_column(Text)
+    restaurant_name: Mapped[str] = mapped_column(Text)
+    city: Mapped[str] = mapped_column(Text)
+    address: Mapped[str | None] = mapped_column(Text)
+    lat: Mapped[float | None]
+    lng: Mapped[float | None]
+    total: Mapped[int]
+    minutes: Mapped[int] = mapped_column(SmallInteger, comment="Promised delivery time")
+    diet: Mapped[str] = mapped_column(Text, comment="The rules this order was checked against")
+    avoid: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    placed_by: Mapped[str] = mapped_column(Text, comment="website, or the name of a key")
+    placed_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now())
+
+
+class OrderItemRow(Base):
+    __tablename__ = "order_items"
+    __table_args__ = (
+        CheckConstraint("quantity BETWEEN 1 AND 100", name="quantity"),
+        ForeignKeyConstraint(
+            ["order_id", "user_id"], ["orders.id", "orders.user_id"], ondelete="CASCADE"
+        ),
+    )
+
+    order_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    dish_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    user_id: Mapped[uuid.UUID]
+    place: Mapped[int] = mapped_column(SmallInteger, comment="Same order as in the cart")
+    name: Mapped[str] = mapped_column(Text)
+    food: Mapped[str] = mapped_column(Text)
+    veg_type: Mapped[str] = mapped_column(Text)
+    allergens: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    quantity: Mapped[int] = mapped_column(SmallInteger)
+    price: Mapped[int]

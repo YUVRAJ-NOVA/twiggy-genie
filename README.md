@@ -2,7 +2,7 @@
 
 Order food in your own words, from Genie's web chat or any AI assistant that supports MCP. Every dish is checked against the user's diet and allergies in code, not just in the prompt.
 
-**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, search that understands typos, Hindi words and "no peanuts", accounts, keys for AI assistants, a cart that checks every dish again, and the interactive home page. Orders, the MCP server and chat come next.
+**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, search that understands typos, Hindi words and "no peanuts", accounts, keys for AI assistants, a cart that checks every dish again, orders that need a confirmation id, and the interactive home page. Live tracking, the MCP server and chat come next.
 
 ## Run it
 
@@ -67,6 +67,16 @@ Over the API, with a token from above (`D0001` stands for any dish id from a sea
 
 A dish that cannot be added gives status 409 with a `reason`, a sentence and up to three safe dishes to offer instead.
 
+## Try an order
+
+| Request | What it does |
+| --- | --- |
+| `POST /api/cart/preview` | Shows the bill and gives a `confirmation_id`. Orders nothing |
+| `POST /api/orders` with `{"confirmation_id": "cnf_..."}` | Places the order. The id works once, for 5 minutes, for exactly that bill |
+| `GET /api/orders` | Shows your orders |
+
+Above ₹2,000, or above the person's budget, the first attempt is always refused with the reason `ask_again`. After a clear yes, send the same id again with `"approved_total"` set to the amount on the bill.
+
 ## Check it
 
 ```bash
@@ -86,6 +96,7 @@ Database tests create a temporary schema and delete it afterwards, so your data 
 | `backend/tests` | Backend tests |
 | `web/src/kitchen` | Home page: the thali, heat slider, dock, ticket, search and food counter |
 | `web/src/cart` | The dabba: cart bar, panel and its questions |
+| `web/src/order` | The bill, slide to order, and old orders |
 | `web/src/account`, `web/src/auth` | Sign-in, profile and keys |
 | `web/src/food` | All 46 foods, drawn in code. No image files |
 | `data` | Contest dataset, unchanged |

@@ -96,7 +96,7 @@ export function ProfileKeeper() {
   useEffect(() => {
     if (!id) return;
     return () => {
-      for (const what of ["me", "keys", "history", "cart"]) client.removeQueries({ queryKey: [what, id] });
+      for (const what of ["me", "keys", "history", "cart", "orders"]) client.removeQueries({ queryKey: [what, id] });
     };
   }, [client, id]);
 

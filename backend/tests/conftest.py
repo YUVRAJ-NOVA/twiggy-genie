@@ -24,7 +24,8 @@ import httpx2 as httpx
 import jwt
 import pixeltable_pgserver
 import pytest
-from people import KID, SIGNING_KEY
+from people import KID, SIGNING_KEY, make_pass, sign_up, test_user
+from shopping import Shopper
 from sqlalchemy import insert, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -140,3 +141,18 @@ async def client(engine: AsyncEngine) -> AsyncIterator[httpx.AsyncClient]:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             yield client
+
+
+@pytest.fixture
+async def ravi(client: httpx.AsyncClient) -> Shopper:
+    """Vegetarian, no allergies, Pune, budget 500."""
+    return Shopper(client, await test_user(client))
+
+
+@pytest.fixture
+async def asha(client: httpx.AsyncClient, engine: AsyncEngine) -> Shopper:
+    """The same, but signed in on the website, so the profile can change."""
+    shopper = Shopper(client, make_pass(await sign_up(engine)))
+    start = {"diet": "veg", "allergens": [], "city": "Pune", "budget": 500}
+    assert (await client.patch("/api/me", headers=shopper.headers, json=start)).status_code == 200
+    return shopper

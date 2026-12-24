@@ -13,12 +13,16 @@ import { getCart, putDish, refusalSchema, type Cart, type Line, type PutOptions 
 export const useCartUi = create<{
   open: boolean;
   setOpen: (open: boolean) => void;
+  bill: boolean;
+  setBill: (bill: boolean) => void;
   /** Chosen before signing in. It goes into the cart as soon as we know who this is. */
   waiting: PlateDish | null;
   wait: (dish: PlateDish | null) => void;
 }>((set) => ({
   open: false,
   setOpen: (open) => set({ open }),
+  bill: false,
+  setBill: (bill) => set({ bill }),
   waiting: null,
   wait: (waiting) => set({ waiting }),
 }));
@@ -92,6 +96,9 @@ const LOST = "Your dabba was not changed. Check your internet";
 let line: Promise<unknown> = Promise.resolve();
 let sending = 0;
 const wanted = new Map<string, number>();
+
+/** Waits until every tap has reached the server. */
+export const allSent = () => line;
 
 /** Returns true if the dish is in the cart. Otherwise a card has already said why not. */
 export function usePutDish() {

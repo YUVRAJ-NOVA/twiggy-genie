@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { auth } from "@/auth/client";
 import { Dock } from "@/kitchen/dock";
+import { Orders } from "@/order/history";
 import { useTaste } from "@/kitchen/store";
 import { Refused, saveProfile, type Profile, type ProfileChange } from "./api";
 import { Header } from "./header";
@@ -45,6 +46,9 @@ export function Me() {
           )}
           {session && profile.data && (
             <div className="grid gap-x-16 gap-y-14 lg:grid-cols-2">
+              <div className="empty:hidden lg:col-span-2">
+                <Orders />
+              </div>
               <Place key={`${profile.data.city} ${profile.data.address}`} profile={profile.data} />
               <Budget key={profile.data.budget} profile={profile.data} />
               <Keys />
@@ -235,7 +239,7 @@ function Account() {
             }}
             className="mt-4 space-y-4"
           >
-            <p>Your profile, keys and dabba are deleted. Nobody can bring them back.</p>
+            <p>Your profile, keys, dabba and orders are deleted. Nobody can bring them back.</p>
             <Field label="Password" name="password" type="password" autoComplete="current-password" />
             <Problem>{problem}</Problem>
             <BigButton type="submit" busy={busy} style={{ background: "#b3231a" }}>

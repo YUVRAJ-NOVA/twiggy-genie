@@ -40,6 +40,7 @@ BACKEND = "twiggy-backend"
 KEY_START = "twg_"
 # Writing "last used" on every request would be wasteful.
 NOTE_USE_EVERY = timedelta(minutes=1)
+REMEMBERED = 10_000
 
 
 class Door(StrEnum):
@@ -340,6 +341,7 @@ class DoorKeeper:
         self._engine = engine
         self._public_keys: dict[str, jwt.PyJWK] = {}
         self._looked_at = float("-inf")
+        self._users: dict[str, uuid.UUID] = {}
 
     async def let_in(self, bearer: str) -> Person:
         if bearer.startswith(KEY_START):
@@ -419,6 +421,14 @@ class DoorKeeper:
         return self._public_keys[kid]
 
     async def _user_of(self, auth_id: str) -> uuid.UUID:
+        """This never changes, so it is remembered. `user_scope` notices deleted accounts."""
+        if auth_id not in self._users:
+            if len(self._users) >= REMEMBERED:
+                self._users.clear()
+            self._users[auth_id] = await self._find_or_make(auth_id)
+        return self._users[auth_id]
+
+    async def _find_or_make(self, auth_id: str) -> uuid.UUID:
         find = select(UserRow.id).where(UserRow.auth_id == auth_id)
         async with quick_look(self._engine) as look:
             if found := await look.scalar(find):

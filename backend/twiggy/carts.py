@@ -121,16 +121,17 @@ def _from(restaurant: Restaurant) -> From:
 
 
 @dataclass(frozen=True, slots=True)
-class _Order:
+class Customer:
     """Who the cart is for."""
 
     rules: Rules
     extra: OnlyThisOrder
+    address: str | None
     home: Point | None
     budget: int | None
 
 
-def _order(user: UserRow, place: UserPlaceRow | None, cart: CartRow | None) -> _Order | None:
+def _customer(user: UserRow, place: UserPlaceRow | None, cart: CartRow | None) -> Customer | None:
     """None if an important question was never answered. Then nothing may be added."""
     if user.diet is None or user.allergens is None or user.city is None:
         return None
@@ -146,7 +147,7 @@ def _order(user: UserRow, place: UserPlaceRow | None, cart: CartRow | None) -> _
     home = None
     if place is not None and place.lat is not None and place.lng is not None:
         home = Point(place.lat, place.lng)
-    return _Order(rules, extra, home, user.budget)
+    return Customer(rules, extra, place.address if place else None, home, user.budget)
 
 
 # The person with the address in their city and their cart, all as it is at this moment.
@@ -167,6 +168,12 @@ async def read_cart(engine: AsyncEngine, counter: Counter, person: Person) -> Ca
 
 
 async def _read(session: AsyncSession, counter: Counter, person: Person) -> Cart:
+    return (await look_at_cart(session, counter, person))[1]
+
+
+async def look_at_cart(
+    session: AsyncSession, counter: Counter, person: Person
+) -> tuple[Customer | None, Cart]:
     """Checks every line again. The profile, the menu or the opening may have changed since."""
     rows = (
         await session.execute(
@@ -180,19 +187,23 @@ async def _read(session: AsyncSession, counter: Counter, person: Person) -> Cart
     ).all()
     first = rows[0]
     saved: CartRow | None = first.CartRow
-    order = _order(first.UserRow, first.UserPlaceRow, saved)
-    if order is None or first.CartItemRow is None:
-        return _cart(counter, order, saved, None, [])
+    customer = _customer(first.UserRow, first.UserPlaceRow, saved)
+    if customer is None or first.CartItemRow is None:
+        return customer, _cart(counter, customer, saved, None, [])
     restaurant = _restaurant(first)
-    km = counter.menu.km_from(restaurant, order.home)
+    km = counter.menu.km_from(restaurant, customer.home)
     in_cart = {row.DishRow.food for row in rows}
     lines = []
     for row in rows:
         dish = _dish(row.DishRow)
-        found = problems(dish, restaurant, order.rules)
+        found = problems(dish, restaurant, customer.rules)
         instead = (
             counter.explorer.instead_of(
-                dish.id, order.rules, restaurant_id=restaurant.id, home=order.home, skip=in_cart
+                dish.id,
+                customer.rules,
+                restaurant_id=restaurant.id,
+                home=customer.home,
+                skip=in_cart,
             )
             if found
             else []
@@ -213,28 +224,28 @@ async def _read(session: AsyncSession, counter: Counter, person: Person) -> Cart
                 instead=instead,
             )
         )
-    return _cart(counter, order, saved, restaurant, lines)
+    return customer, _cart(counter, customer, saved, restaurant, lines)
 
 
 def _cart(
     counter: Counter,
-    order: _Order | None,
+    customer: Customer | None,
     saved: CartRow | None,
     restaurant: Restaurant | None,
     lines: list[Line],
 ) -> Cart:
     good = [line for line in lines if not line.problems]
     total = sum(line.price * line.quantity for line in good)
-    budget = order.budget if order else None
+    budget = customer.budget if customer else None
     left = None if budget is None else budget - total
     more: list[PlateDish] = []
-    if order is not None and restaurant is not None:
+    if customer is not None and restaurant is not None:
         more = counter.explorer.more_from(
             restaurant.id,
-            order.rules,
+            customer.rules,
             skip={line.food for line in lines},
             at_most=left,
-            home=order.home,
+            home=customer.home,
         )
     return Cart(
         version=saved.version if saved else 0,
@@ -245,7 +256,7 @@ def _cart(
         minutes=max((line.minutes for line in good), default=None),
         budget=budget,
         over_budget_by=max(0, -left) if left is not None else 0,
-        only_this_order=order.extra if order else OnlyThisOrder(diet=None, avoid=[]),
+        only_this_order=customer.extra if customer else OnlyThisOrder(diet=None, avoid=[]),
         can_order=bool(lines) and len(good) == len(lines),
         more=more,
     )
@@ -329,8 +340,8 @@ async def _put_in(
     ).one()
     if row.DishRow is None:
         raise NoSuchDish
-    order = _order(row.UserRow, row.UserPlaceRow, cart)
-    if order is None:
+    customer = _customer(row.UserRow, row.UserPlaceRow, cart)
+    if customer is None:
         raise Refused(
             Refusal(
                 reason=No.ASK_ALLERGIES_FIRST,
@@ -338,7 +349,7 @@ async def _put_in(
             )
         )
     dish, restaurant = _dish(row.DishRow), _restaurant(row)
-    if found := problems(dish, restaurant, order.rules):
+    if found := problems(dish, restaurant, customer.rules):
         raise Refused(
             Refusal(
                 reason=found[0].reason,
@@ -346,9 +357,9 @@ async def _put_in(
                 problems=found,
                 instead=counter.explorer.instead_of(
                     dish_id,
-                    order.rules,
+                    customer.rules,
                     restaurant_id=cart.restaurant_id or restaurant.id,
-                    home=order.home,
+                    home=customer.home,
                 ),
             )
         )
@@ -413,10 +424,14 @@ async def take_extra_care(
 async def empty_cart(engine: AsyncEngine, counter: Counter, person: Person) -> Cart:
     async with user_scope(engine, person.id) as session:
         await _open_cart(session, person)
-        await session.execute(delete(CartItemRow).where(_my_items(person)))
-        await session.execute(
-            update(CartRow)
-            .where(CartRow.user_id == person.id)
-            .values(restaurant_id=None, diet=None, avoid=[])
-        )
+        await clear_cart(session, person)
         return await _read(session, counter, person)
+
+
+async def clear_cart(session: AsyncSession, person: Person) -> None:
+    await session.execute(delete(CartItemRow).where(_my_items(person)))
+    await session.execute(
+        update(CartRow)
+        .where(CartRow.user_id == person.id)
+        .values(restaurant_id=None, diet=None, avoid=[], version=CartRow.version + 1)
+    )

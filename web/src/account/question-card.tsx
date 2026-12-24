@@ -9,6 +9,7 @@ import { FoodArt } from "@/food/food-art";
 import { ALLERGEN_LABEL, DIET_LABEL, type Diet } from "@/kitchen/api";
 import { AllergenIcon, DietMark } from "@/kitchen/icons";
 import { useTaste } from "@/kitchen/store";
+import { Scooter } from "@/order/scooter";
 import { removeKey, saveProfile, type ProfileChange } from "./api";
 import { Card } from "./card";
 import { useQuestion, type Question } from "./choices";
@@ -122,13 +123,7 @@ function Road({ from, to, km, food }: { from: string; to: string; km?: number; f
         animate={{ x: km ? [-110, 122, 110] : [-110, 126] }}
         transition={{ duration: 1.1, delay: 0.25, ease: "easeOut" }}
       >
-        <g fill="none" stroke="#1d1410" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M20 54H46L58 34H68L74 54" stroke="#d9261c" strokeWidth="9" />
-          <path d="M66 34L62 18H70" />
-        </g>
-        <rect x="8" y="22" width="28" height="24" rx="4" fill="#fffdf8" stroke="#1d1410" strokeWidth="4" />
-        <circle cx="20" cy="58" r="9" fill="#fffdf8" stroke="#1d1410" strokeWidth="5" />
-        <circle cx="74" cy="58" r="9" fill="#fffdf8" stroke="#1d1410" strokeWidth="5" />
+        <Scooter />
       </motion.svg>
       {food && (
         <motion.div

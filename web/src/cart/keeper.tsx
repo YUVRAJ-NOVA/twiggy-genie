@@ -1,18 +1,19 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Profile } from "@/account/api";
 import { useProfile } from "@/account/profile-keeper";
 import { SignIn, WhatIEat } from "@/account/sign-in";
 import { auth } from "@/auth/client";
 import type { PlateDish } from "@/kitchen/api";
+import { BillSheet } from "@/order/bill";
 import { Panel } from "./panel";
 import { useCartUi, usePutDish } from "./use-cart";
 
 /** The cart belongs to one person. A dish chosen by a visitor waits here until we know who it is. */
 export function CartKeeper() {
-  const { waiting, wait } = useCartUi();
+  const { waiting, wait, bill, setBill } = useCartUi();
   const session = auth.useSession();
   const { data: profile } = useProfile();
   const put = usePutDish();
@@ -27,6 +28,8 @@ export function CartKeeper() {
 
   const id = session.data?.user.id;
 
+  const closeBill = useCallback(() => setBill(false), [setBill]);
+
   const ready = !!waiting && !!profile?.allergens && !signingIn;
   useEffect(() => {
     if (!ready || !waiting) return;
@@ -39,6 +42,7 @@ export function CartKeeper() {
   return (
     <>
       <Panel />
+      {bill && id && <BillSheet onClose={closeBill} />}
       {signingIn && (
         <SignIn
           onClose={async () => {

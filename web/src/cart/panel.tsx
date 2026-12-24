@@ -225,6 +225,7 @@ function More({ cart }: { cart: Cart }) {
 
 function Foot({ cart }: { cart: Cart }) {
   const { total, budget, over_budget_by: over, minutes } = cart;
+  const setBill = useCartUi((s) => s.setBill);
   return (
     <footer className="bg-coal px-5 pt-4 pb-5 font-display text-white">
       <div className="flex items-end justify-between gap-4">
@@ -246,6 +247,14 @@ function Foot({ cart }: { cart: Cart }) {
           </p>
         </>
       )}
+      <button
+        type="button"
+        onClick={() => setBill(true)}
+        disabled={!cart.can_order}
+        className="focus-ring mt-4 min-h-13 w-full cursor-pointer rounded-full bg-[#ffc72c] px-6 text-lg font-bold text-coal transition-transform active:scale-[.97] disabled:cursor-default disabled:bg-white/20 disabled:text-white"
+      >
+        {cart.can_order ? "See the bill" : "First fix the red box"}
+      </button>
     </footer>
   );
 }

@@ -30,6 +30,10 @@ class DatabaseNotSet(RuntimeError):
         )
 
 
+class PersonGone(Exception):
+    """The account was deleted a moment ago, but someone still holds a pass for it."""
+
+
 def clean_url(raw: str) -> tuple[URL, bool]:
     """Accepts the string exactly as Neon shows it. Returns the address and whether to use TLS.
 
@@ -133,12 +137,15 @@ async def user_scope(engine: AsyncEngine, user_id: uuid.UUID) -> AsyncIterator[A
     this transaction we give up that power and become "twiggy_user", which must obey them.
     """
     async with session_scope(engine) as session:
-        # The same as SET LOCAL ROLE, but both in one trip to the database.
-        await session.execute(
+        # The same as SET LOCAL ROLE, but everything in one trip to the database.
+        still_here = await session.scalar(
             text(
-                "SELECT set_config('role', 'twiggy_user', true), "
+                "SELECT EXISTS (SELECT FROM users WHERE id = CAST(CAST(:id AS text) AS uuid)), "
+                "set_config('role', 'twiggy_user', true), "
                 "set_config('twiggy.user_id', :id, true)"
             ),
             {"id": str(user_id)},
         )
+        if not still_here:
+            raise PersonGone
         yield session

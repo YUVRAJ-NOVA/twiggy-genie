@@ -1,6 +1,7 @@
 import "server-only";
 import { connection } from "next/server";
 import { isAPIError } from "better-auth/api";
+import { getSessionCookie } from "better-auth/cookies";
 import { getAuth } from "@/auth/server";
 import { HOME_HEADER } from "@/kitchen/api";
 
@@ -34,6 +35,26 @@ export async function askBackend(path: string, request: Request, headers: Header
   }
 }
 
+const REMEMBER = 60_000;
+const passes = new Map<string, { token: string; until: number }>();
+
+/**
+ * Proves to the backend who is signed in. Making a new pass takes three trips to the database, so
+ * looking around and filling the cart use the same one for a minute. Everything that matters, such
+ * as an order, a key or the profile, checks the login again each time.
+ */
+async function passFor(request: Request, mayRemember: boolean): Promise<string> {
+  const cookie = getSessionCookie(request);
+  const known = mayRemember && cookie ? passes.get(cookie) : undefined;
+  if (known && known.until > Date.now()) return known.token;
+  const { token } = await getAuth().api.getToken({ headers: request.headers });
+  if (cookie) {
+    for (const [old, { until }] of passes) if (until <= Date.now()) passes.delete(old);
+    passes.set(cookie, { token, until: Date.now() + REMEMBER });
+  }
+  return token;
+}
+
 /** The same, for the person who is signed in. They get a pass that works for 5 minutes. */
 export async function askBackendAsMe(path: string, request: Request): Promise<Response> {
   // Personal answers are made for each request, never while building the website.
@@ -44,7 +65,7 @@ export async function askBackendAsMe(path: string, request: Request): Promise<Re
   }
   let token: string;
   try {
-    ({ token } = await getAuth().api.getToken({ headers: request.headers }));
+    token = await passFor(request, request.method === "GET" || path.startsWith("/api/cart"));
   } catch (problem) {
     if (isAPIError(problem) && problem.statusCode === 401) return say(401, "Sign in first.");
     console.error(problem);

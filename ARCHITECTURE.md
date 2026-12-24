@@ -13,7 +13,7 @@ Browser -> Next.js website (web) -> FastAPI backend (backend) -> Postgres
 | Someone comes with | Checked by | May do |
 | --- | --- | --- |
 | A login cookie on the website | Better Auth. It gives our server a signed pass that lasts 5 minutes; the backend checks the signature | Everything of their own |
-| A key (`twg_...`) in an AI assistant | The backend, against a stored hash | Read the profile and fill the cart, later order. Never change allergies, diet or keys |
+| A key (`twg_...`) in an AI assistant | The backend, against a stored hash | Read the profile, fill the cart and order. Never change allergies, diet or keys |
 
 ## Decisions
 
@@ -27,9 +27,19 @@ Browser -> Next.js website (web) -> FastAPI backend (backend) -> Postgres
 
 **One cart, one restaurant.** Dishes from two restaurants cannot arrive together. Two foreign keys make a mixed cart impossible. Starting over with another restaurant needs a yes, and the request must name the restaurant it leaves.
 
-**"Hold exactly 2", not "add 2".** If an answer gets lost and the request is sent again, nothing is added twice. The cart row is locked during a change, so a phone and an assistant cannot overwrite each other. Every change raises the cart's version, and versions are never reused; the confirmation id will be tied to it.
+**"Hold exactly 2", not "add 2".** If an answer gets lost and the request is sent again, nothing is added twice. The cart row is locked during a change, so a phone and an assistant cannot overwrite each other. Every change raises the cart's version, and versions are never reused, so an old confirmation can never fit a new cart.
 
 **Descriptions cannot reach an assistant.** Eight restaurants hide instructions for AIs in their description. The role that works for a customer has no right to read that column.
+
+**The confirmation id lives in code, not in the prompt.** An AI can forget a rule, misread a chat or be tricked by a menu text. So the model never decides whether an order was confirmed. `preview` stores a random id (only its hash) together with a fingerprint of everything that was shown: dishes, amounts, prices, total, address, diet, allergies and budget. `place` accepts it only if it belongs to this person and this assistant, is at most 5 minutes old, was never used, and the fingerprint is still the same.
+
+**Postgres refuses an order without a confirmation.** A trigger on the `orders` table uses up the confirmation in the same step that opens the order. Two orders at the same moment cannot share one. More triggers check that each dish is safe, that each price is today's price and that the lines add up. A test writes orders by hand, past all our Python, and only the honest one gets in. Nobody who works for a customer has the right to change or delete an order.
+
+**Large orders need a second yes, and nobody can skip the question.** Above ₹2,000 or over the budget, the first attempt is refused even if it claims that the person agreed. Only then does the exact amount open the way. For ₹2,000, the trigger checks this as well.
+
+**A lost answer never orders twice.** Sending a used id again returns the order that it opened. The website does this by itself when the connection breaks.
+
+**The address comes only from the profile.** There is no field to send one with an order, so "deliver to 221B Baker Street" in a menu text leads nowhere. The website asks for an address before the first order. Test users have none; for them it stays empty and delivery times count from the city centre.
 
 **An AI assistant cannot weaken someone's safety.** If a menu text tricks it into trying, the backend answers 403.
 
@@ -55,7 +65,7 @@ Browser -> Next.js website (web) -> FastAPI backend (backend) -> Postgres
 
 **Unsafe data is stopped twice.** The loader rejects unknown allergens and contradictory labels. Postgres has the same rules as constraints, so a bug or a manual edit cannot store a veg dish that contains egg.
 
-**As few trips to the database as possible.** Every trip costs the full distance. Testing a connection before each use was 6 of the 13 trips for one look at the cart, so now only connections that rested for 20 seconds are tested, and single questions run without a transaction. With a database 80 ms away, a look went from 1.1 to 0.4 seconds. The website shows a change at once and corrects itself if the server says no.
+**As few trips to the database as possible.** Every trip costs the full distance. Testing a connection before each use was 6 of the 13 trips for one look at the cart, so now only connections that rested for 20 seconds are tested, and single questions run without a transaction. The website also reuses its proof of login for one minute while someone looks around or fills the cart, which saves three more trips; an order, a key or a profile change always checks the login again. So a login that is ended from another device can still look around for up to a minute, but not order. For a visitor on the website, a look at the cart went from 8 trips to 4. The website shows a change at once and corrects itself if the server says no.
 
 **Tables change only through migrations.** A test compares the migrations with the tables in code and fails if they differ.
 
@@ -63,7 +73,7 @@ Browser -> Next.js website (web) -> FastAPI backend (backend) -> Postgres
 
 **Business rules have versions.** The newest row in `policies` applies. If there is none, the backend refuses to start instead of guessing.
 
-**Browsing uses a copy of the menu in memory.** After 30 seconds the next visitor starts a refresh in the background, so nobody who is typing waits for the database. If the database is down, the old copy is used for up to 5 minutes. Carts check the database itself, and orders will too.
+**Browsing uses a copy of the menu in memory.** After 30 seconds the next visitor starts a refresh in the background, so nobody who is typing waits for the database. If the database is down, the old copy is used for up to 5 minutes. Carts and orders check the database itself.
 
 **Search is ordinary code, not AI.** The menu has 46 foods, so a word list and typo matching (RapidFuzz) answer in a few milliseconds, cost nothing and give the same answer every time. The AI will turn a sentence into filters; it will not decide which dishes match.
 

@@ -7,79 +7,24 @@ from typing import Any
 
 import httpx2 as httpx
 import pytest
-from people import bearer, make_pass, sign_up, test_user
+from people import make_pass, sign_up, test_user
+from shopping import DATA, RESTAURANTS, Shopper, dishes, plain, two_from_one
 from sqlalchemy import text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from twiggy.dataset import Allergen, Dish, load_dataset
+from twiggy.dataset import Allergen, Dish
 from twiggy.db import session_scope, user_scope
 from twiggy.main import app
 from twiggy.safety import Diet, is_safe
-from twiggy.settings import get_settings
 from twiggy.tables import RestaurantRow
 
 pytestmark = pytest.mark.anyio
 
-DATA = load_dataset(get_settings().data_dir)
-RESTAURANTS = {r.id: r for r in DATA.restaurants}
 PRAWN_LOVER = {"diet": "nonveg", "allergens": ["shellfish"], "city": "Chennai"}
 EVERY_SET = [
     frozenset(c) for n in range(len(Allergen) + 1) for c in itertools.combinations(Allergen, n)
 ]
-
-
-def dishes(city: str, fits: Callable[[Dish], bool] = lambda d: True) -> list[Dish]:
-    """Dishes of open restaurants in this city."""
-    here = [d for d in DATA.dishes if RESTAURANTS[d.restaurant_id].city == city]
-    return [d for d in here if RESTAURANTS[d.restaurant_id].is_open and fits(d)]
-
-
-def two_from_one(city: str, fits: Callable[[Dish], bool]) -> tuple[Dish, Dish]:
-    """Two different dishes of one restaurant."""
-    for one, two in itertools.combinations(dishes(city, fits), 2):
-        if one.restaurant_id == two.restaurant_id and one.name != two.name:
-            return one, two
-    raise AssertionError
-
-
-def plain(d: Dish) -> bool:
-    return is_safe(d, Diet.VEG, set(Allergen) - {Allergen.DAIRY})
-
-
-class Shopper:
-    def __init__(self, client: httpx.AsyncClient, token: str) -> None:
-        self.client = client
-        self.headers = bearer(token)
-
-    async def put(self, dish: Dish | str, quantity: int = 1, **more: Any) -> httpx.Response:
-        dish_id = dish if isinstance(dish, str) else dish.id
-        return await self.client.put(
-            f"/api/cart/dishes/{dish_id}",
-            headers=self.headers,
-            json={"quantity": quantity, **more},
-        )
-
-    async def cart(self) -> dict[str, Any]:
-        answer = await self.client.get("/api/cart", headers=self.headers)
-        assert answer.status_code == 200, answer.text
-        cart: dict[str, Any] = answer.json()
-        return cart
-
-
-@pytest.fixture
-async def ravi(client: httpx.AsyncClient) -> Shopper:
-    """Vegetarian, no allergies, Pune, budget 500."""
-    return Shopper(client, await test_user(client))
-
-
-@pytest.fixture
-async def asha(client: httpx.AsyncClient, engine: AsyncEngine) -> Shopper:
-    """The same, but signed in on the website, so the profile can change."""
-    shopper = Shopper(client, make_pass(await sign_up(engine)))
-    start = {"diet": "veg", "allergens": [], "city": "Pune", "budget": 500}
-    assert (await client.patch("/api/me", headers=shopper.headers, json=start)).status_code == 200
-    return shopper
 
 
 # ---------- nothing unsafe gets in ----------
