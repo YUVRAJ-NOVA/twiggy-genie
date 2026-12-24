@@ -2,7 +2,7 @@
 
 Order food in your own words, from Genie's web chat or any AI assistant that supports MCP. Every dish is checked against the user's diet and allergies in code, not just in the prompt.
 
-**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, search that understands typos, Hindi words and "no peanuts", accounts, keys for AI assistants, and the interactive home page. Chat, cart, orders and the MCP server come next.
+**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, search that understands typos, Hindi words and "no peanuts", accounts, keys for AI assistants, a cart that checks every dish again, and the interactive home page. Orders, the MCP server and chat come next.
 
 ## Run it
 
@@ -52,6 +52,21 @@ Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/eval/token -ContentType
 
 Every call creates a new user with that profile and returns `{"token": "twg_..."}`. Send it as `Authorization: Bearer <token>`. It works for 30 days. People get their own keys on the website: sign in, open the account page, choose an assistant.
 
+## Try the cart
+
+On the website, tap a dish and choose **Into my dabba**. Then ban an allergen that is in it and look at the dabba again.
+
+Over the API, with a token from above (`D0001` stands for any dish id from a search):
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/cart` | Shows the cart, with every dish checked again |
+| `PUT /api/cart/dishes/D0001` with `{"quantity": 2}` | Makes the cart hold exactly 2. `0` takes it out. `"instead_of": "D0002"` swaps |
+| `PATCH /api/cart` with `{"avoid": ["egg"]}` | Extra care for this order only, for example for a guest |
+| `DELETE /api/cart` | Empties it |
+
+A dish that cannot be added gives status 409 with a `reason`, a sentence and up to three safe dishes to offer instead.
+
 ## Check it
 
 ```bash
@@ -70,6 +85,7 @@ Database tests create a temporary schema and delete it afterwards, so your data 
 | `backend/migrations` | Every change to the database tables, in order |
 | `backend/tests` | Backend tests |
 | `web/src/kitchen` | Home page: the thali, heat slider, dock, ticket, search and food counter |
+| `web/src/cart` | The dabba: cart bar, panel and its questions |
 | `web/src/account`, `web/src/auth` | Sign-in, profile and keys |
 | `web/src/food` | All 46 foods, drawn in code. No image files |
 | `data` | Contest dataset, unchanged |

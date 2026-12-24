@@ -1,6 +1,7 @@
 """Connects to Postgres."""
 
 import ssl
+import time
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -9,7 +10,9 @@ from typing import Any
 import certifi
 from sqlalchemy import event, text
 from sqlalchemy.engine import URL, make_url
+from sqlalchemy.exc import DisconnectionError
 from sqlalchemy.ext.asyncio import (
+    AsyncConnection,
     AsyncEngine,
     AsyncSession,
     async_sessionmaker,
@@ -61,13 +64,35 @@ def create_engine(settings: Settings) -> AsyncEngine:
         url,
         pool_size=5,
         max_overflow=5,
-        # Neon sleeps when idle and drops connections, so test each one before using it.
-        pool_pre_ping=True,
         connect_args=connect_args,
     )
+    _test_rested_connections(engine)
     if settings.database_schema is not None:
         _use_schema(engine, settings.database_schema)
     return engine
+
+
+def _test_rested_connections(engine: AsyncEngine, after_seconds: float = 20) -> None:
+    """Neon sleeps when idle and drops connections, so test one that was not used for a while.
+
+    The built-in "pool_pre_ping" does this before every single use. That was 6 of the 13 trips to
+    the database for one look at the cart.
+    """
+    pool = engine.sync_engine
+
+    def on_checkin(_connection: object, record: Any) -> None:
+        record.info["rests_since"] = time.monotonic()
+
+    def on_checkout(connection: Any, record: Any, _proxy: object) -> None:
+        if time.monotonic() - record.info.get("rests_since", time.monotonic()) <= after_seconds:
+            return
+        try:
+            pool.dialect.do_ping(connection)
+        except pool.dialect.loaded_dbapi.Error:
+            raise DisconnectionError from None  # The pool then opens a new one by itself.
+
+    event.listen(pool, "checkin", on_checkin)
+    event.listen(pool, "checkout", on_checkout)
 
 
 def _use_schema(engine: AsyncEngine, schema: str) -> None:
@@ -83,6 +108,14 @@ def _use_schema(engine: AsyncEngine, schema: str) -> None:
         connection.commit()
 
     event.listen(engine.sync_engine, "connect", on_connect)
+
+
+@asynccontextmanager
+async def quick_look(engine: AsyncEngine) -> AsyncIterator[AsyncConnection]:
+    """For a single question that changes nothing. Without a transaction it is one trip to the
+    database instead of three."""
+    async with engine.connect() as connection:
+        yield await connection.execution_options(isolation_level="AUTOCOMMIT")
 
 
 @asynccontextmanager

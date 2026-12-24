@@ -2,7 +2,8 @@
 
 import { create } from "zustand";
 import { auth } from "@/auth/client";
-import type { Allergen, Diet } from "@/kitchen/api";
+import type { Refusal } from "@/cart/api";
+import type { Allergen, Diet, PlateDish } from "@/kitchen/api";
 import { useTaste } from "@/kitchen/store";
 import type { Key } from "./api";
 import { useProfile } from "./profile-keeper";
@@ -12,7 +13,10 @@ export type Question =
   | { about: "city"; to: string; km?: number; food?: string; what?: string; position?: { lat: number; lng: number } }
   | { about: "allergen"; allergen: Allergen }
   | { about: "diet"; to: Diet }
-  | { about: "key"; key: Key };
+  | { about: "key"; key: Key }
+  | { about: "new_cart"; dish: PlateDish; quantity: number; from: { id: string; name: string } }
+  | { about: "refused"; refusal: Refusal; dish: PlateDish; insteadOf?: string }
+  | { about: "empty_cart" };
 
 export const useQuestion = create<{ question: Question | null; ask: (question: Question | null) => void }>((set) => ({
   question: null,

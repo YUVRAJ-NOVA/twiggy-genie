@@ -48,12 +48,14 @@ export class Refused extends Error {
     message: string,
     readonly status: number,
     readonly nearestCity: string | null = null,
+    /** Everything the server said. */
+    readonly body: unknown = null,
   ) {
     super(message);
   }
 }
 
-async function ask<T>(path: string, schema: z.ZodType<T>, method = "GET", body?: object): Promise<T> {
+export async function ask<T>(path: string, schema: z.ZodType<T>, method = "GET", body?: object): Promise<T> {
   const answer = await fetch(path, {
     method,
     headers: body && { "content-type": "application/json" },
@@ -63,11 +65,13 @@ async function ask<T>(path: string, schema: z.ZodType<T>, method = "GET", body?:
     signal: AbortSignal.timeout(10_000),
   });
   if (!answer.ok) {
-    const { detail, nearest_city } = await answer.json().catch(() => ({}));
+    const said = await answer.json().catch(() => ({}));
+    const { detail, nearest_city } = said;
     throw new Refused(
       typeof detail === "string" ? detail : "That did not work. Check it and try again.",
       answer.status,
       typeof nearest_city === "string" ? nearest_city : null,
+      said,
     );
   }
   return schema.parse(answer.status === 204 ? undefined : await answer.json());

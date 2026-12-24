@@ -5,6 +5,7 @@ import { MotionConfig } from "motion/react";
 import { useState } from "react";
 import { QuestionCard } from "@/account/question-card";
 import { ProfileKeeper } from "@/account/profile-keeper";
+import { CartKeeper } from "@/cart/keeper";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(
@@ -15,6 +16,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <MotionConfig reducedMotion="user">
         <ProfileKeeper />
         {children}
+        <CartKeeper />
         <QuestionCard />
       </MotionConfig>
     </QueryClientProvider>

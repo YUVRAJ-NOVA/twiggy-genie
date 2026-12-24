@@ -12,7 +12,7 @@ import { Keys } from "./keys";
 import { useQuestion } from "./choices";
 import { Part } from "./part";
 import { signingOut, useProfile } from "./profile-keeper";
-import { Devices, History } from "./safety";
+import { History, NewPassword } from "./safety";
 import { BigButton, Field, Problem, Sheet } from "./sheet";
 import { SignIn, WhatIEat } from "./sign-in";
 
@@ -49,8 +49,7 @@ export function Me() {
               <Budget key={profile.data.budget} profile={profile.data} />
               <Keys />
               <History />
-              <Devices />
-              <Leave />
+              <Account />
             </div>
           )}
         </div>
@@ -176,11 +175,11 @@ function Budget({ profile }: { profile: Profile }) {
   );
 }
 
-function Leave() {
+function Account() {
   const router = useRouter();
-  const client = useQueryClient();
   const forget = useTaste((s) => s.forget);
   const [sure, setSure] = useState(false);
+  const [changing, setChanging] = useState(false);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -188,14 +187,19 @@ function Leave() {
     signingOut.now = false;
     // Allergies are private. The next person at this computer must not see them.
     forget();
-    client.removeQueries({ queryKey: ["me"] });
-    client.removeQueries({ queryKey: ["keys"] });
     router.push("/");
   }
 
   return (
-    <Part title="Leave">
+    <Part title="Account">
       <div className="flex flex-wrap gap-2 font-display font-semibold">
+        <button
+          type="button"
+          onClick={() => setChanging(true)}
+          className="focus-ring min-h-11 cursor-pointer rounded-full border-2 border-white/30 px-5 transition-colors hover:border-[#ffc72c] hover:text-[#ffc72c]"
+        >
+          Change password
+        </button>
         <button
           type="button"
           onClick={async () => {
@@ -212,6 +216,7 @@ function Leave() {
           Delete my account
         </button>
       </div>
+      {changing && <NewPassword onClose={() => setChanging(false)} />}
       {sure && (
         <Sheet label="Delete my account" onClose={() => setSure(false)}>
           <h2 className="pr-10 font-modak text-4xl leading-none">Really go?</h2>
@@ -230,7 +235,7 @@ function Leave() {
             }}
             className="mt-4 space-y-4"
           >
-            <p>Your profile, keys and orders are deleted. Nobody can bring them back.</p>
+            <p>Your profile, keys and dabba are deleted. Nobody can bring them back.</p>
             <Field label="Password" name="password" type="password" autoComplete="current-password" />
             <Problem>{problem}</Problem>
             <BigButton type="submit" busy={busy} style={{ background: "#b3231a" }}>

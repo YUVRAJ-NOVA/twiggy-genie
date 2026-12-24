@@ -22,7 +22,7 @@ export const DIET_LABEL: Record<Diet, string> = {
   nonveg: "Non-veg",
 };
 
-const dishSchema = z.object({
+export const dishSchema = z.object({
   id: z.string(),
   food: z.string(),
   name: z.string(),

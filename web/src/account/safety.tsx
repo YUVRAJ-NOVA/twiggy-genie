@@ -1,7 +1,6 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import Bowser from "bowser";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { auth } from "@/auth/client";
 import { ALLERGEN_LABEL, DIET_LABEL, type Allergen, type Diet } from "@/kitchen/api";
@@ -10,7 +9,7 @@ import { Part } from "./part";
 import { BigButton, Field, Problem, Sheet } from "./sheet";
 import { explain, SHORTEST_PASSWORD } from "./sign-in";
 
-const when = (at: string | Date) =>
+const when = (at: string) =>
   new Date(at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 const SAY: Record<string, (what: string) => string> = {
@@ -54,69 +53,7 @@ export function History() {
   );
 }
 
-function deviceName(agent: string | null | undefined) {
-  if (!agent) return "Unknown device";
-  const { browser, os } = Bowser.parse(agent);
-  return [browser.name, os.name && `on ${os.name}`].filter(Boolean).join(" ") || "Unknown device";
-}
-
-export function Devices() {
-  const client = useQueryClient();
-  const { data: session } = auth.useSession();
-  const [changing, setChanging] = useState(false);
-  const [problem, setProblem] = useState("");
-  const { data } = useQuery({
-    queryKey: ["me", "devices", session?.user.id],
-    enabled: !!session,
-    queryFn: async () => (await auth.listSessions({ fetchOptions: { throw: true } })) ?? [],
-  });
-  if (!session || !data) return null;
-  const others = data.filter((s) => s.id !== session.session.id);
-
-  return (
-    <Part title="Signed in on">
-      <ul className="space-y-1 font-display text-lg font-semibold">
-        <li>
-          {deviceName(session.session.userAgent)} <span className="font-medium text-[#ffc72c]">this one</span>
-        </li>
-        {others.map((s) => (
-          <li key={s.id}>
-            {deviceName(s.userAgent)} <span className="font-medium text-white/65">since {when(s.createdAt)}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-4 flex flex-wrap gap-2 font-display font-semibold">
-        {others.length > 0 && (
-          <button
-            type="button"
-            onClick={async () => {
-              const { error } = await auth.revokeOtherSessions();
-              setProblem(error ? "That did not work. Try again." : "");
-              client.invalidateQueries({ queryKey: ["me", "devices"] });
-            }}
-            className="focus-ring min-h-11 cursor-pointer rounded-full border-2 border-white/30 px-5 transition-colors hover:border-[#ffc72c] hover:text-[#ffc72c]"
-          >
-            Sign out everywhere else
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setChanging(true)}
-          className="focus-ring min-h-11 cursor-pointer rounded-full border-2 border-white/30 px-5 transition-colors hover:border-[#ffc72c] hover:text-[#ffc72c]"
-        >
-          Change password
-        </button>
-      </div>
-      <div className="mt-3">
-        <Problem>{problem}</Problem>
-      </div>
-      {changing && <NewPassword onClose={() => setChanging(false)} />}
-    </Part>
-  );
-}
-
-function NewPassword({ onClose }: { onClose: () => void }) {
-  const client = useQueryClient();
+export function NewPassword({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   return (
@@ -137,7 +74,6 @@ function NewPassword({ onClose }: { onClose: () => void }) {
           });
           setBusy(false);
           if (error) return setProblem(explain(error));
-          client.invalidateQueries({ queryKey: ["me", "devices"] });
           onClose();
         }}
       >

@@ -6,7 +6,7 @@ from limits.aio.storage import MemoryStorage
 from limits.aio.strategies import MovingWindowRateLimiter
 
 from twiggy.accounts import DoorKeeper
-from twiggy.api import eval, explore, me, search, status
+from twiggy.api import cart, eval, explore, me, search, status
 from twiggy.db import create_engine
 from twiggy.kitchen import Kitchen
 from twiggy.settings import get_settings
@@ -39,4 +39,5 @@ app.include_router(status.router)
 app.include_router(explore.router)
 app.include_router(search.router)
 app.include_router(me.router)
+app.include_router(cart.router)
 app.include_router(eval.router)

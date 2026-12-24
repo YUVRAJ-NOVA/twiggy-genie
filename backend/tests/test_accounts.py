@@ -6,7 +6,6 @@ import json
 import secrets
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -15,76 +14,18 @@ import httpx2 as httpx
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from people import KID, SIGNING_KEY, Mine, Pass, bearer, make_pass, sign_up, test_user
 from sqlalchemy import insert, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from twiggy.accounts import BACKEND, WEBSITE, Door, Person, read_profile
-from twiggy.auth_tables import auth_keys, auth_users
+from twiggy.accounts import Door, Person, read_profile
+from twiggy.auth_tables import auth_users
 from twiggy.db import session_scope, user_scope
-from twiggy.main import app
 from twiggy.setup_db import make_auth_secret
 from twiggy.tables import UserRow, UserTokenRow
 
 pytestmark = pytest.mark.anyio
-
-Pass = Callable[..., str]
-KID = "test-key"
-SIGNING_KEY = Ed25519PrivateKey.generate()
-
-
-@pytest.fixture
-async def client(engine: AsyncEngine) -> AsyncIterator[httpx.AsyncClient]:
-    public = json.loads(jwt.algorithms.OKPAlgorithm.to_jwk(SIGNING_KEY.public_key()))
-    async with session_scope(engine) as session:
-        if await session.scalar(select(auth_keys.c.id).where(auth_keys.c.id == KID)) is None:
-            await session.execute(
-                insert(auth_keys).values(
-                    id=KID,
-                    public_key=json.dumps(public),
-                    private_key="not here",
-                    created_at=datetime.now(UTC),
-                )
-            )
-    async with app.router.lifespan_context(app):
-        transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-            yield client
-
-
-async def sign_up(engine: AsyncEngine) -> str:
-    """Does what the website does on sign-up."""
-    auth_id = secrets.token_hex(8)
-    async with session_scope(engine) as session:
-        await session.execute(
-            insert(auth_users).values(
-                id=auth_id, name="Asha", email=f"{auth_id}@example.com", email_verified=False
-            )
-        )
-    return auth_id
-
-
-def make_pass(auth_id: str, key: Any = SIGNING_KEY, alg: str = "EdDSA", **change: Any) -> str:
-    now = int(time.time())
-    claims = {"sub": auth_id, "iss": WEBSITE, "aud": BACKEND, "iat": now, "exp": now + 300}
-    kid = change.pop("kid", KID)
-    claims = {k: v for k, v in {**claims, **change}.items() if v is not None}
-    return jwt.encode(claims, key, algorithm=alg, headers={"kid": kid})
-
-
-def bearer(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}"}
-
-
-async def test_user(client: httpx.AsyncClient, **profile: Any) -> str:
-    body = {"diet": "veg", "allergens": [], "city": "Pune", "budget": 500, **profile}
-    answer = await client.post("/api/eval/token", json=body)
-    assert answer.status_code == 200, answer.text
-    token: str = answer.json()["token"]
-    return token
-
-
-test_user.__test__ = False  # type: ignore[attr-defined]
 
 
 # ---------- the contest's endpoint ----------
@@ -408,9 +349,6 @@ async def test_profile_rules(
 
 
 # ---------- nothing important changes by accident ----------
-
-
-Mine = tuple[httpx.AsyncClient, dict[str, str]]
 
 
 @pytest.fixture

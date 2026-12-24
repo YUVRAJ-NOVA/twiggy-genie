@@ -2,16 +2,18 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { auth } from "@/auth/client";
+import { EmptyCart, NewCart, NotForYou } from "@/cart/questions";
 import { FoodArt } from "@/food/food-art";
 import { ALLERGEN_LABEL, DIET_LABEL, type Diet } from "@/kitchen/api";
 import { AllergenIcon, DietMark } from "@/kitchen/icons";
 import { useTaste } from "@/kitchen/store";
-import { Refused, removeKey, saveProfile, type ProfileChange } from "./api";
+import { removeKey, saveProfile, type ProfileChange } from "./api";
+import { Card } from "./card";
 import { useQuestion, type Question } from "./choices";
 import { useProfile } from "./profile-keeper";
-import { BigButton, Field, Problem, Sheet } from "./sheet";
+import { Field } from "./sheet";
 
 /** Shows whatever Genie needs a yes for, wherever the person is. */
 export function QuestionCard() {
@@ -27,62 +29,13 @@ export function QuestionCard() {
       return <Loosen to={question.to} onClose={close} />;
     case "key":
       return <DropKey apiKey={question.key} onClose={close} />;
+    case "new_cart":
+      return <NewCart question={question} onClose={close} />;
+    case "refused":
+      return <NotForYou key={question.dish.id} question={question} onClose={close} />;
+    case "empty_cart":
+      return <EmptyCart onClose={close} />;
   }
-}
-
-type CardProps = {
-  title: string;
-  picture: ReactNode;
-  children: ReactNode;
-  yes: string;
-  no: string;
-  careful?: boolean;
-  onYes: () => Promise<void>;
-  onClose: () => void;
-};
-
-/** "No" has the focus, so pressing Enter by habit changes nothing. */
-function Card({ title, picture, children, yes, no, careful, onYes, onClose }: CardProps) {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
-  return (
-    <Sheet label={title} onClose={onClose}>
-      <div aria-hidden="true" className="-mx-6 -mt-7 mb-5 overflow-hidden rounded-t-[1.25rem] bg-[#ffc72c]">
-        {picture}
-      </div>
-      <h2 className="font-modak text-4xl leading-[1.05] text-balance">{title}</h2>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          setProblem("");
-          try {
-            await onYes();
-            onClose();
-          } catch (e) {
-            setProblem(e instanceof Refused ? e.message : "That did not work. Nothing was changed.");
-            setBusy(false);
-          }
-        }}
-      >
-        <div className="mt-2 space-y-3 text-lg leading-snug">{children}</div>
-        <div className="mt-5 space-y-2">
-          <Problem>{problem}</Problem>
-          <BigButton type="submit" busy={busy} style={careful ? { background: "#b3231a" } : undefined}>
-            {busy ? "One moment…" : yes}
-          </BigButton>
-          <button
-            type="button"
-            data-focus
-            onClick={onClose}
-            className="focus-ring min-h-13 w-full cursor-pointer rounded-full border-2 border-coal px-6 font-display text-lg font-semibold"
-          >
-            {no}
-          </button>
-        </div>
-      </form>
-    </Sheet>
-  );
 }
 
 /** Saves for someone who is signed in; for a visitor there is nothing to save. */

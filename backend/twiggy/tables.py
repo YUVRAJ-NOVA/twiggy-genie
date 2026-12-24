@@ -1,4 +1,4 @@
-"""Our own database tables. Carts and orders join in their own phases.
+"""Our own database tables. Orders join in their own phase.
 
 The rules here repeat what the loader checks. If any other code ever writes a contradictory
 dish, Postgres itself refuses it.
@@ -8,7 +8,18 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, MetaData, SmallInteger, Text, func, text
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    MetaData,
+    SmallInteger,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -70,6 +81,8 @@ class DishRow(Base):
         ),
         CheckConstraint("NOT jain_friendly OR veg_type = 'veg'", name="jain_is_veg"),
         Index("ix_dishes_allergens", "allergens", postgresql_using="gin"),
+        # Lets a cart line point to a dish and its restaurant together.
+        UniqueConstraint("id", "restaurant_id"),
     )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -187,3 +200,60 @@ class UserTokenRow(Base):
     )
     expires_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     last_used_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+
+
+class CartRow(Base):
+    """One cart per person. The row stays when the cart is emptied, so a version is never used
+    twice: a confirmation made for an old cart can never fit a new one."""
+
+    __tablename__ = "carts"
+    __table_args__ = (
+        CheckConstraint(f"diet IN ({_sql_list(Diet)})", name="diet"),
+        CheckConstraint(f"avoid <@ ARRAY[{_sql_list(Allergen)}]::text[]", name="known_allergens"),
+        UniqueConstraint("user_id", "restaurant_id"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    restaurant_id: Mapped[str | None] = mapped_column(
+        ForeignKey("restaurants.id", ondelete="SET NULL"),
+        comment="One order comes from one restaurant. Empty when the cart is empty.",
+    )
+    version: Mapped[int] = mapped_column(server_default="1", comment="Grows with every change")
+    diet: Mapped[str | None] = mapped_column(Text, comment="Only for this order, only stricter")
+    avoid: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), server_default="{}", comment="Only for this order, on top of the profile"
+    )
+
+
+class CartItemRow(Base):
+    """Prices are not stored here. The menu decides them until the order is placed.
+
+    A trigger refuses every dish that is unsafe for the owner. See the cart migration.
+    """
+
+    __tablename__ = "cart_items"
+    __table_args__ = (
+        CheckConstraint("quantity BETWEEN 1 AND 100", name="quantity"),
+        # Together these two make a cart with dishes from two restaurants impossible.
+        ForeignKeyConstraint(
+            ["user_id", "restaurant_id"],
+            ["carts.user_id", "carts.restaurant_id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["dish_id", "restaurant_id"],
+            ["dishes.id", "dishes.restaurant_id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    dish_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    restaurant_id: Mapped[str] = mapped_column(Text)
+    quantity: Mapped[int] = mapped_column(SmallInteger)
+    added_by: Mapped[str] = mapped_column(Text, comment="website, or the name of a key")
+    added_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.clock_timestamp()
+    )

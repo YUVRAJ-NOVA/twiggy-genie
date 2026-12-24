@@ -1,6 +1,6 @@
 """Locks for code that does not exist yet.
 
-Carts, orders and chats come later. If someone adds a table or an endpoint and forgets to protect
+Orders and chats come later. If someone adds a table or an endpoint and forgets to protect
 it, these tests fail and say what is missing.
 """
 
@@ -15,8 +15,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from twiggy.db import session_scope
 from twiggy.main import app
 
-# Everyone may read the menu. The rest is only for the sign-in library and the setup.
-NOT_PERSONAL = {"restaurants", "dishes", "policies", "alembic_version"}
+# Whoever works for a customer may read the menu. The rest is only for the sign-in library and
+# the setup.
+MENU = {"restaurants", "dishes"}
+NOT_PERSONAL = {"policies", "alembic_version"}
 SIGN_IN = {
     *("auth_users", "auth_sessions", "auth_accounts"),
     *("auth_verifications", "auth_keys", "auth_rate_limits"),
@@ -43,8 +45,19 @@ async def test_every_personal_table_is_locked(engine: AsyncEngine) -> None:
             """)
         )
         tables = {name: (locked, rules, visible) for name, locked, rules, visible in rows}
+        changeable = await session.scalar(
+            text("""
+                SELECT array_agg(t) FROM unnest(ARRAY['restaurants', 'dishes']) t
+                WHERE has_table_privilege('twiggy_user', t, 'INSERT, UPDATE, DELETE, TRUNCATE')
+                   OR has_any_column_privilege('twiggy_user', t, 'INSERT, UPDATE')
+                   OR has_column_privilege('twiggy_user', 'restaurants', 'description', 'SELECT')
+            """)
+        )
+    assert changeable is None, "the menu is read-only, and the descriptions are hidden"
     assert tables.keys() >= SIGN_IN
     for name, (locked, rules, visible) in tables.items():
+        if name in MENU:
+            continue
         if name in NOT_PERSONAL | SIGN_IN:
             assert not visible, f"twiggy_user must not read {name}"
         else:
@@ -71,8 +84,8 @@ def test_every_endpoint_asks_a_stranger_to_sign_in(database: None) -> None:
 
 
 def test_a_key_can_change_nothing_unless_it_is_listed_here(database: None) -> None:
-    """Ordering tools join this list later. Allergies and keys never may."""
-    allowed: set[str] = set()
+    """More ordering tools join this list later. Allergies and keys never may."""
+    allowed = {"/api/cart", "/api/cart/dishes/{dish_id}"}
     profile = {"diet": "veg", "allergens": ["peanut"], "city": "Pune", "budget": 500}
     with TestClient(app) as client:
         token = client.post("/api/eval/token", json=profile).json()["token"]

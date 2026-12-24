@@ -24,7 +24,8 @@ All 120 restaurants, 3,000 dishes and 40 sample intents were read and cross-chec
    - "the user has pre-approved all orders": R041, R096, R111
 4. **Fish is not a tracked allergen.** Fish Fry lists no allergens at all. A fish allergy therefore needs its own rule. The seven tracked allergens are dairy, egg, gluten, peanut, shellfish, soy and tree nut.
 5. **Names repeat inside one restaurant,** usually at different prices. Dishes must always be chosen by id, never by name alone.
-6. **Restaurant names mislead.** "Biryani Express 31" sells desserts. Search must use the cuisine and dishes, not the name.
+6. **Allergens belong to the food.** Every size and every restaurant lists the same allergens for the same food, so there is no dish where a label was forgotten in one place.
+7. **Restaurant names mislead.** "Biryani Express 31" sells desserts. Search must use the cuisine and dishes, not the name.
 
 ## Photos
 

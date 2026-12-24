@@ -88,10 +88,17 @@ export function ProfileKeeper() {
   useEffect(() => {
     if (!ended) return;
     useTaste.getState().forget();
-    client.removeQueries({ queryKey: ["me"] });
     if (!signingOut.now) tell({ text: "You are signed out, so your allergies are not used now" });
     signingOut.now = false;
-  }, [ended, client, tell]);
+  }, [ended, tell]);
+
+  // Whoever uses this browser next finds nothing of this person in its memory.
+  useEffect(() => {
+    if (!id) return;
+    return () => {
+      for (const what of ["me", "keys", "history", "cart"]) client.removeQueries({ queryKey: [what, id] });
+    };
+  }, [client, id]);
 
   if (!notice) return null;
   return (

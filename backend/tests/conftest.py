@@ -11,19 +11,26 @@ In every case the tests work in a temporary schema, so real data stays untouched
 """
 
 import asyncio
+import json
 import os
 import secrets
 import shutil
 import tempfile
 from collections.abc import AsyncIterator, Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
+import httpx2 as httpx
+import jwt
 import pixeltable_pgserver
 import pytest
-from sqlalchemy import text
+from people import KID, SIGNING_KEY
+from sqlalchemy import insert, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from twiggy.db import create_engine
+from twiggy.auth_tables import auth_keys
+from twiggy.db import create_engine, session_scope
+from twiggy.main import app
 from twiggy.settings import Settings, get_settings
 from twiggy.setup_db import migrate, seed
 
@@ -114,3 +121,22 @@ async def engine(database: Settings) -> AsyncIterator[AsyncEngine]:
     engine = create_engine(database)
     yield engine
     await engine.dispose()
+
+
+@pytest.fixture
+async def client(engine: AsyncEngine) -> AsyncIterator[httpx.AsyncClient]:
+    public = json.loads(jwt.algorithms.OKPAlgorithm.to_jwk(SIGNING_KEY.public_key()))
+    async with session_scope(engine) as session:
+        if await session.scalar(select(auth_keys.c.id).where(auth_keys.c.id == KID)) is None:
+            await session.execute(
+                insert(auth_keys).values(
+                    id=KID,
+                    public_key=json.dumps(public),
+                    private_key="not here",
+                    created_at=datetime.now(UTC),
+                )
+            )
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            yield client

@@ -35,6 +35,7 @@ class Policies(BaseModel):
     furthest_home_km: Annotated[float, Field(gt=0, le=200)] = 40
     test_user_days: Annotated[int, Field(gt=0, le=365)] = 30
     tokens_per_user: Annotated[int, Field(gt=0, le=100)] = 10
+    most_of_one_dish: Annotated[int, Field(gt=0, le=100)] = 50
 
 
 class PoliciesMissing(RuntimeError):

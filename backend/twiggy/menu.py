@@ -37,6 +37,10 @@ class Menu:
         )
 
     @cached_property
+    def by_id(self) -> dict[str, Item]:
+        return {i.dish.id: i for i in self.items}
+
+    @cached_property
     def cities(self) -> tuple[str, ...]:
         return tuple(sorted({r.city for r in self.dataset.restaurants}))
 
@@ -80,12 +84,14 @@ class Menu:
 
     def travel_km(self, city: str, home: Point | None = None) -> dict[str, float]:
         """Kilometres to each restaurant from home, or from the city centre without an address."""
-        start = home or self._centres[city]
-        return {
-            r.id: distance_km(start, Point(r.lat, r.lng))
-            for r in self.dataset.restaurants
-            if r.city == city
-        }
+        return {r.id: self.km_from(r, home) for r in self.dataset.restaurants if r.city == city}
 
     def minutes(self, item: Item, km: dict[str, float]) -> int:
-        return delivery_minutes(item.dish.prep_minutes, km[item.restaurant.id], self._speed)
+        return self.minutes_for(item.dish.prep_minutes, km[item.restaurant.id])
+
+    def minutes_for(self, prep_minutes: int, km: float) -> int:
+        return delivery_minutes(prep_minutes, km, self._speed)
+
+    def km_from(self, restaurant: Restaurant, home: Point | None) -> float:
+        start = home or self._centres[restaurant.city]
+        return distance_km(start, Point(restaurant.lat, restaurant.lng))

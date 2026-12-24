@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from twiggy.auth_tables import auth_keys
 from twiggy.dataset import Allergen
-from twiggy.db import session_scope, user_scope
+from twiggy.db import quick_look, session_scope, user_scope
 from twiggy.policies import current_policies
 from twiggy.safety import Diet, is_looser
 from twiggy.tables import UserEventRow, UserPlaceRow, UserRow, UserTokenRow
@@ -55,6 +55,10 @@ class Person:
     door: Door
     # The name of the key, for the history.
     key: str | None = None
+
+    @property
+    def name(self) -> str:
+        return self.key or "website"
 
 
 # ---------- profile ----------
@@ -214,7 +218,7 @@ async def _note(session: AsyncSession, person: Person, events: list[tuple[str, s
         await session.execute(
             insert(UserEventRow),
             [
-                {"user_id": person.id, "kind": kind, "what": what, "by": person.key or "website"}
+                {"user_id": person.id, "kind": kind, "what": what, "by": person.name}
                 for kind, what in events
             ],
         )
@@ -344,10 +348,15 @@ class DoorKeeper:
 
     async def _with_key(self, token: str) -> Person:
         now = datetime.now(UTC)
-        async with session_scope(self._engine) as session:
+        async with quick_look(self._engine) as look:
             row = (
-                await session.execute(
-                    select(UserTokenRow)
+                await look.execute(
+                    select(
+                        UserTokenRow.id,
+                        UserTokenRow.user_id,
+                        UserTokenRow.name,
+                        UserTokenRow.last_used_at,
+                    )
                     .join(UserRow, UserRow.id == UserTokenRow.user_id)
                     .where(
                         UserTokenRow.hash == _hash(token),
@@ -355,26 +364,28 @@ class DoorKeeper:
                         UserRow.delete_after.is_(None) | (UserRow.delete_after > now),
                     )
                 )
-            ).scalar_one_or_none()
-            if row is None:
-                raise NotSignedIn
-            person = Person(row.user_id, Door.KEY, row.name)
-            if row.last_used_at is None or now - row.last_used_at > NOTE_USE_EVERY:
-                first = await session.scalar(
-                    update(UserTokenRow)
-                    .where(UserTokenRow.id == row.id, UserTokenRow.last_used_at.is_(None))
-                    .values(last_used_at=now)
-                    .returning(UserTokenRow.id)
-                )
-                if first:
-                    await _note(session, person, [("key_first_used", row.name)])
-                else:
-                    await session.execute(
-                        update(UserTokenRow)
-                        .where(UserTokenRow.id == row.id)
-                        .values(last_used_at=now)
-                    )
+            ).one_or_none()
+        if row is None:
+            raise NotSignedIn
+        person = Person(row.user_id, Door.KEY, row.name)
+        if row.last_used_at is None or now - row.last_used_at > NOTE_USE_EVERY:
+            await self._note_use(row.id, person, now)
         return person
+
+    async def _note_use(self, token_id: uuid.UUID, person: Person, now: datetime) -> None:
+        async with session_scope(self._engine) as session:
+            first = await session.scalar(
+                update(UserTokenRow)
+                .where(UserTokenRow.id == token_id, UserTokenRow.last_used_at.is_(None))
+                .values(last_used_at=now)
+                .returning(UserTokenRow.id)
+            )
+            if first:
+                await _note(session, person, [("key_first_used", person.name)])
+            else:
+                await session.execute(
+                    update(UserTokenRow).where(UserTokenRow.id == token_id).values(last_used_at=now)
+                )
 
     async def _from_website(self, token: str) -> Person:
         """The website signs a 5-minute pass for each signed-in person."""
@@ -409,8 +420,8 @@ class DoorKeeper:
 
     async def _user_of(self, auth_id: str) -> uuid.UUID:
         find = select(UserRow.id).where(UserRow.auth_id == auth_id)
-        async with session_scope(self._engine) as session:
-            if found := await session.scalar(find):
+        async with quick_look(self._engine) as look:
+            if found := await look.scalar(find):
                 return found
         try:
             async with session_scope(self._engine) as session:

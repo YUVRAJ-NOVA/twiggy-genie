@@ -1,4 +1,5 @@
 import asyncio
+import time
 
 import pytest
 from alembic.autogenerate import compare_metadata
@@ -10,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from twiggy import setup_db
 from twiggy.catalogue import count_rows, read_catalogue
 from twiggy.dataset import load_dataset
-from twiggy.db import clean_url, session_scope
+from twiggy.db import clean_url, create_engine, quick_look, session_scope
 from twiggy.kitchen import Kitchen
 from twiggy.policies import Policies, PoliciesMissing, current_policies, save_policies
 from twiggy.safety import Diet
@@ -156,3 +157,32 @@ def test_setup_explains_problems_without_showing_the_password(
     output = "".join(capsys.readouterr())
     assert "TWIGGY_DATABASE_URL" in output
     assert "hunter2" not in output
+
+
+async def test_a_connection_that_died_while_resting_is_replaced(
+    database: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Neon drops connections when it falls asleep. The next customer must not notice."""
+    engine = create_engine(database)
+    async with session_scope(engine) as session:
+        asleep = await session.scalar(text("SELECT pg_backend_pid()"))
+    other = create_engine(database)
+    async with session_scope(other) as session:
+        await session.execute(text("SELECT pg_terminate_backend(:pid)"), {"pid": asleep})
+    clock = time.monotonic
+    monkeypatch.setattr("twiggy.db.time.monotonic", lambda: clock() + 60)
+    async with session_scope(engine) as session:
+        assert await session.scalar(text("SELECT pg_backend_pid()")) != asleep
+    monkeypatch.undo()
+    await engine.dispose()
+    await other.dispose()
+
+
+async def test_one_question_leaves_no_transaction_open(engine: AsyncEngine) -> None:
+    async with quick_look(engine) as look:
+        assert await look.scalar(text("SELECT pg_current_xact_id_if_assigned()")) is None
+    async with session_scope(engine) as session:
+        await session.execute(text("CREATE TEMP TABLE half_done (n int) ON COMMIT DROP"))
+        await session.execute(text("INSERT INTO half_done VALUES (1)"))
+        # Fails if the "no transaction" setting leaked: the table would be gone already.
+        assert await session.scalar(text("SELECT count(*) FROM half_done")) == 1

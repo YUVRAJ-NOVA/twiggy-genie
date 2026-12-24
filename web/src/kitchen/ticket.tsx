@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { BigButton } from "@/account/sheet";
+import { Amount } from "@/cart/panel";
+import { useCart, usePutDish } from "@/cart/use-cart";
 import { FoodArt } from "@/food/food-art";
 import { ALLERGEN_LABEL, DIET_LABEL, type PlateDish } from "./api";
 import { AllergenIcon } from "./icons";
@@ -18,6 +21,9 @@ export function Ticket({
 }) {
   const box = useRef<HTMLDialogElement>(null);
   const { diet, avoid } = useTaste();
+  const cart = useCart();
+  const put = usePutDish();
+  const inCart = cart?.lines.find((l) => l.dish_id === dish.id)?.quantity ?? 0;
   useEffect(() => {
     if (!box.current?.open) box.current?.showModal();
   }, []);
@@ -65,7 +71,7 @@ export function Ticket({
           ))}
         </dl>
 
-        <div className="relative mt-4 min-h-28">
+        <div className="relative mt-4 min-h-20">
           <ul className="space-y-1 pr-32">
             {checks.map((c) => (
               <li key={c} className="flex gap-2">
@@ -91,18 +97,35 @@ export function Ticket({
           </div>
         )}
 
-        {onSwap && (
-          <button
-            type="button"
-            onClick={() => {
-              onSwap();
-              box.current?.close();
-            }}
-            className="focus-ring mt-5 min-h-12 w-full cursor-pointer rounded-full bg-coal font-display text-lg font-semibold text-white transition-transform active:scale-[.97]"
-          >
-            Swap this dish
-          </button>
-        )}
+        <div className="mt-5 flex flex-col gap-2">
+          {inCart > 0 ? (
+            <div className="flex min-h-13 items-center justify-between gap-3">
+              <span className="font-display text-lg font-semibold">In your dabba</span>
+              <Amount name={dish.name} quantity={inCart} onChange={(n) => void put(dish, n)} />
+            </div>
+          ) : (
+            <BigButton
+              onClick={() => {
+                box.current?.close();
+                void put(dish, 1);
+              }}
+            >
+              Into my dabba
+            </BigButton>
+          )}
+          {onSwap && (
+            <button
+              type="button"
+              onClick={() => {
+                onSwap();
+                box.current?.close();
+              }}
+              className="focus-ring min-h-12 w-full cursor-pointer rounded-full border-2 border-coal font-display text-lg font-semibold transition-transform active:scale-[.97]"
+            >
+              Swap this dish
+            </button>
+          )}
+        </div>
       </div>
     </dialog>
   );

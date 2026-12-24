@@ -1,6 +1,6 @@
 """Keeps a recent copy of the menu in memory, so browsing does not hit the database each time.
 
-Only browsing uses this copy. Carts and orders will always check the database itself.
+Only browsing uses this copy. Carts and orders always check the database itself.
 """
 
 import asyncio
@@ -15,7 +15,7 @@ from twiggy.catalogue import read_catalogue
 from twiggy.db import session_scope
 from twiggy.explore import Explorer
 from twiggy.menu import Menu
-from twiggy.policies import PoliciesMissing, current_policies
+from twiggy.policies import Policies, PoliciesMissing, current_policies
 from twiggy.search import Searcher
 from twiggy.understand import Reader, Words, load_words
 
@@ -29,6 +29,7 @@ class Counter(NamedTuple):
     explorer: Explorer
     searcher: Searcher
     words: Words
+    policies: Policies
 
 
 class Kitchen:
@@ -53,7 +54,8 @@ class Kitchen:
             raise PoliciesMissing from problem
         menu = Menu(data, policies.travel_speed_kmh, policies.furthest_home_km)
         reader = Reader(menu, self._words)
-        return Counter(menu, Explorer(menu), Searcher(menu, reader, policies), self._words)
+        searcher = Searcher(menu, reader, policies)
+        return Counter(menu, Explorer(menu), searcher, self._words, policies)
 
     async def open(self) -> Counter:
         """Someone typing must never wait for the database, so a refresh runs in the background."""

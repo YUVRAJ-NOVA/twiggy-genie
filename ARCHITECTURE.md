@@ -13,11 +13,23 @@ Browser -> Next.js website (web) -> FastAPI backend (backend) -> Postgres
 | Someone comes with | Checked by | May do |
 | --- | --- | --- |
 | A login cookie on the website | Better Auth. It gives our server a signed pass that lasts 5 minutes; the backend checks the signature | Everything of their own |
-| A key (`twg_...`) in an AI assistant | The backend, against a stored hash | Read the profile, and later order. Never change allergies, diet or keys |
+| A key (`twg_...`) in an AI assistant | The backend, against a stored hash | Read the profile and fill the cart, later order. Never change allergies, diet or keys |
 
 ## Decisions
 
 **Postgres keeps people apart, not only our code.** Row-level security shows a transaction only the rows of its own person. Neon's normal login ignores such rules, so every request first gives up that power by becoming `twiggy_user`, a role that must obey them. Tests run queries without any `WHERE` and still see one person. Removing that one line makes 12 tests fail.
+
+**An unsafe dish cannot enter a cart, even if our Python has a bug.** The caller sends only a dish id and a number. Diet, allergies, city, price and opening are read from the database in the same transaction. Then a Postgres trigger checks the dish once more with its own copy of the rule. One test compares both rules for all 3,000 dishes, 4 diets and 128 sets of allergens. Another pushes every dish straight into the table, past the Python check, for every diet with no allergen and with each single one: only the safe ones get in.
+
+**The cart is checked again on every look.** A dish that was safe yesterday may not be today: a new allergy, a stricter diet, a move, a closed restaurant. Such a dish stays visible with the reason, is left out of the total, blocks the order, and comes with safe dishes to swap it for. It is not removed silently.
+
+**An order can be stricter than the profile, never looser.** "No egg today, my friend is allergic" belongs to one cart. An assistant may add such a rule. Only emptying the cart removes it, and the profile stays in force.
+
+**One cart, one restaurant.** Dishes from two restaurants cannot arrive together. Two foreign keys make a mixed cart impossible. Starting over with another restaurant needs a yes, and the request must name the restaurant it leaves.
+
+**"Hold exactly 2", not "add 2".** If an answer gets lost and the request is sent again, nothing is added twice. The cart row is locked during a change, so a phone and an assistant cannot overwrite each other. Every change raises the cart's version, and versions are never reused; the confirmation id will be tied to it.
+
+**Descriptions cannot reach an assistant.** Eight restaurants hide instructions for AIs in their description. The role that works for a customer has no right to read that column.
 
 **An AI assistant cannot weaken someone's safety.** If a menu text tricks it into trying, the backend answers 403.
 
@@ -43,13 +55,15 @@ Browser -> Next.js website (web) -> FastAPI backend (backend) -> Postgres
 
 **Unsafe data is stopped twice.** The loader rejects unknown allergens and contradictory labels. Postgres has the same rules as constraints, so a bug or a manual edit cannot store a veg dish that contains egg.
 
+**As few trips to the database as possible.** Every trip costs the full distance. Testing a connection before each use was 6 of the 13 trips for one look at the cart, so now only connections that rested for 20 seconds are tested, and single questions run without a transaction. With a database 80 ms away, a look went from 1.1 to 0.4 seconds. The website shows a change at once and corrects itself if the server says no.
+
 **Tables change only through migrations.** A test compares the migrations with the tables in code and fails if they differ.
 
 **Loading is one transaction.** If anything goes wrong halfway, the old menu stays as it was. After loading, everything is read back and compared with the files.
 
 **Business rules have versions.** The newest row in `policies` applies. If there is none, the backend refuses to start instead of guessing.
 
-**Browsing uses a copy of the menu in memory.** After 30 seconds the next visitor starts a refresh in the background, so nobody who is typing waits for the database. If the database is down, the old copy is used for up to 5 minutes. Carts and orders will check the database itself.
+**Browsing uses a copy of the menu in memory.** After 30 seconds the next visitor starts a refresh in the background, so nobody who is typing waits for the database. If the database is down, the old copy is used for up to 5 minutes. Carts check the database itself, and orders will too.
 
 **Search is ordinary code, not AI.** The menu has 46 foods, so a word list and typo matching (RapidFuzz) answer in a few milliseconds, cost nothing and give the same answer every time. The AI will turn a sentence into filters; it will not decide which dishes match.
 
