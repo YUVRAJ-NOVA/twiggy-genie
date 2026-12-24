@@ -39,7 +39,10 @@ def clean_url(raw: str) -> tuple[URL, bool]:
     tls = url.query.get("sslmode", "disable") not in ("disable", "allow", "prefer")
     first, dot, rest = host.partition(".")
     url = url.set(
-        drivername="postgresql+asyncpg", host=first.removesuffix("-pooler") + dot + rest, query={}
+        drivername="postgresql+asyncpg",
+        host=first.removesuffix("-pooler") + dot + rest,
+        # On Linux and Mac, a local server is reached through a folder instead of a host name.
+        query={"host": url.query["host"]} if "host" in url.query else {},
     )
     return url, tls or host.endswith(".neon.tech")
 
@@ -97,8 +100,12 @@ async def user_scope(engine: AsyncEngine, user_id: uuid.UUID) -> AsyncIterator[A
     this transaction we give up that power and become "twiggy_user", which must obey them.
     """
     async with session_scope(engine) as session:
-        await session.execute(text("SET LOCAL ROLE twiggy_user"))
+        # The same as SET LOCAL ROLE, but both in one trip to the database.
         await session.execute(
-            text("SELECT set_config('twiggy.user_id', :id, true)"), {"id": str(user_id)}
+            text(
+                "SELECT set_config('role', 'twiggy_user', true), "
+                "set_config('twiggy.user_id', :id, true)"
+            ),
+            {"id": str(user_id)},
         )
         yield session

@@ -28,7 +28,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await engine.dispose()
 
 
-app = FastAPI(title="Twiggy Commerce API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(
+    title="Twiggy Commerce API",
+    version="0.1.0",
+    lifespan=lifespan,
+    # A map of every endpoint helps us while building, and attackers later.
+    openapi_url="/openapi.json" if get_settings().environment == "development" else None,
+)
 app.include_router(status.router)
 app.include_router(explore.router)
 app.include_router(search.router)

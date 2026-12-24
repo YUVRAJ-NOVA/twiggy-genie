@@ -29,8 +29,8 @@ from twiggy.auth_tables import auth_keys
 from twiggy.dataset import Allergen
 from twiggy.db import session_scope, user_scope
 from twiggy.policies import current_policies
-from twiggy.safety import Diet
-from twiggy.tables import UserRow, UserTokenRow
+from twiggy.safety import Diet, is_looser
+from twiggy.tables import UserEventRow, UserPlaceRow, UserRow, UserTokenRow
 from twiggy.understand import Words
 
 # These two must match web/src/auth/options.ts.
@@ -53,15 +53,24 @@ class Door(StrEnum):
 class Person:
     id: uuid.UUID
     door: Door
+    # The name of the key, for the history.
+    key: str | None = None
 
 
 # ---------- profile ----------
 
 
+class Place(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    city: str
+    address: str | None
+    lat: float | None
+    lng: float | None
+
+
 class Profile(BaseModel):
     """None means "not asked yet". That is different from an empty allergen list."""
-
-    model_config = ConfigDict(from_attributes=True)
 
     diet: Diet | None
     allergens: list[Allergen] | None
@@ -70,14 +79,31 @@ class Profile(BaseModel):
     lat: float | None
     lng: float | None
     budget: int | None
+    places: list[Place]
+    """Every city with a saved address. The one above belongs to `city`."""
 
 
 Address = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 Budget = Annotated[int, Field(gt=0, le=100_000)]
 
 
+class Leaving(BaseModel):
+    """What someone said yes to giving up. See `ProfileChange`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    allergens: set[Allergen] = set()
+    diet: Diet | None = None
+    city: str | None = None
+
+
 class ProfileChange(BaseModel):
-    """Only the fields that are sent change. A diet or allergy answer cannot be un-asked."""
+    """Only the fields that are sent change. A diet or allergy answer cannot be un-asked.
+
+    Becoming safer is free: sent allergens are added. Everything that could hurt must name what
+    it leaves behind: `leaving.allergens` to allow one again, `leaving.diet` for a looser diet,
+    `leaving.city` to move. So a slip, a bug or an old browser tab cannot do it by accident.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -88,31 +114,121 @@ class ProfileChange(BaseModel):
     lat: Annotated[float | None, Field(ge=-90, le=90)] = None
     lng: Annotated[float | None, Field(ge=-180, le=180)] = None
     budget: Budget | None = None
+    leaving: Leaving = Leaving()
 
     @model_validator(mode="after")
-    def check_position(self) -> Self:
+    def check(self) -> Self:
         if (self.lat is None) != (self.lng is None):
             raise ValueError("give both lat and lng, or neither")
+        if self.allergens & self.leaving.allergens:
+            raise ValueError("the same allergen cannot be added and allowed again")
         return self
+
+
+class NotAgreed(Exception):
+    """The change gives up something that the person was not asked about."""
 
 
 async def read_profile(engine: AsyncEngine, person: Person) -> Profile:
     async with user_scope(engine, person.id) as session:
-        row = (await session.scalars(select(UserRow).where(UserRow.id == person.id))).one()
-        return Profile.model_validate(row)
+        return await _profile(session, person)
+
+
+async def _profile(session: AsyncSession, person: Person) -> Profile:
+    row = (await session.scalars(select(UserRow).where(UserRow.id == person.id))).one()
+    saved = await session.scalars(
+        select(UserPlaceRow).where(UserPlaceRow.user_id == person.id).order_by(UserPlaceRow.city)
+    )
+    places = [Place.model_validate(p) for p in saved]
+    here = next((p for p in places if p.city == row.city), None)
+    return Profile.model_validate(
+        {
+            **{name: getattr(row, name) for name in ("diet", "allergens", "city", "budget")},
+            **{name: getattr(here, name, None) for name in ("address", "lat", "lng")},
+            "places": places,
+        }
+    )
 
 
 async def change_profile(engine: AsyncEngine, person: Person, change: ProfileChange) -> Profile:
-    values = change.model_dump(exclude_unset=True)
-    if "allergens" in values:
-        values["allergens"] = sorted(values["allergens"])
-    if "city" in values and "lat" not in values:
-        # The old map position is in the old city.
-        values |= {"lat": None, "lng": None}
-    if values:
-        async with user_scope(engine, person.id) as session:
-            await session.execute(update(UserRow).where(UserRow.id == person.id).values(values))
-    return await read_profile(engine, person)
+    sent = change.model_fields_set
+    async with user_scope(engine, person.id) as session:
+        # The lock makes two devices change the profile one after the other.
+        now = (
+            await session.scalars(select(UserRow).where(UserRow.id == person.id).with_for_update())
+        ).one()
+        events: list[tuple[str, str]] = []
+
+        if "allergens" in sent or (now.allergens and change.leaving.allergens):
+            before = {Allergen(a) for a in now.allergens or ()}
+            after = (before - change.leaving.allergens) | change.allergens
+            now.allergens = sorted(after)
+            events += [("allergen_added", a) for a in sorted(after - before)]
+            events += [("allergen_allowed", a) for a in sorted(before - after)]
+        if "diet" in sent and change.diet != now.diet:
+            if now.diet and is_looser(change.diet, than=Diet(now.diet)):
+                _agreed(change.leaving.diet, now.diet)
+            now.diet = change.diet
+            events.append(("diet", change.diet))
+        if "city" in sent and change.city != now.city:
+            if now.city:
+                _agreed(change.leaving.city, now.city)
+            now.city = change.city
+            events.append(("city", change.city))
+        if "budget" in sent:
+            now.budget = change.budget
+        await session.flush()
+
+        place = {name: getattr(change, name) for name in ("address", "lat", "lng") if name in sent}
+        if place:
+            if now.city is None:
+                raise NotAgreed("Choose a city first.")
+            await session.execute(
+                postgresql.insert(UserPlaceRow)
+                .values(user_id=person.id, city=now.city, **place)
+                .on_conflict_do_update(index_elements=["user_id", "city"], set_=place)
+            )
+        await _note(session, person, events)
+        return await _profile(session, person)
+
+
+def _agreed(left: str | None, saved: str) -> None:
+    if left != saved:
+        raise NotAgreed("Your profile was changed somewhere else. Look at it again.")
+
+
+# ---------- history ----------
+
+
+class Event(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    at: datetime
+    kind: str
+    what: str
+    by: str
+
+
+async def _note(session: AsyncSession, person: Person, events: list[tuple[str, str]]) -> None:
+    if events:
+        await session.execute(
+            insert(UserEventRow),
+            [
+                {"user_id": person.id, "kind": kind, "what": what, "by": person.key or "website"}
+                for kind, what in events
+            ],
+        )
+
+
+async def list_events(engine: AsyncEngine, person: Person, count: int) -> list[Event]:
+    async with user_scope(engine, person.id) as session:
+        rows = await session.scalars(
+            select(UserEventRow)
+            .where(UserEventRow.user_id == person.id)
+            .order_by(UserEventRow.at.desc())
+            .limit(count)
+        )
+        return [Event.model_validate(row) for row in rows]
 
 
 # ---------- keys for AI assistants ----------
@@ -190,6 +306,7 @@ async def create_token(engine: AsyncEngine, person: Person, new: NewToken) -> Cr
         )
         if (count or 0) >= most:
             raise TooManyTokens
+        await _note(session, person, [("key_made", new.name)])
         return await _add_token(session, person.id, new)
 
 
@@ -198,8 +315,10 @@ async def delete_token(engine: AsyncEngine, person: Person, token_id: uuid.UUID)
         gone = await session.scalar(
             delete(UserTokenRow)
             .where(UserTokenRow.id == token_id, UserTokenRow.user_id == person.id)
-            .returning(UserTokenRow.id)
+            .returning(UserTokenRow.name)
         )
+        if gone is not None:
+            await _note(session, person, [("key_removed", gone)])
         return gone is not None
 
 
@@ -228,7 +347,7 @@ class DoorKeeper:
         async with session_scope(self._engine) as session:
             row = (
                 await session.execute(
-                    select(UserTokenRow.id, UserTokenRow.user_id, UserTokenRow.last_used_at)
+                    select(UserTokenRow)
                     .join(UserRow, UserRow.id == UserTokenRow.user_id)
                     .where(
                         UserTokenRow.hash == _hash(token),
@@ -236,14 +355,26 @@ class DoorKeeper:
                         UserRow.delete_after.is_(None) | (UserRow.delete_after > now),
                     )
                 )
-            ).one_or_none()
+            ).scalar_one_or_none()
             if row is None:
                 raise NotSignedIn
+            person = Person(row.user_id, Door.KEY, row.name)
             if row.last_used_at is None or now - row.last_used_at > NOTE_USE_EVERY:
-                await session.execute(
-                    update(UserTokenRow).where(UserTokenRow.id == row.id).values(last_used_at=now)
+                first = await session.scalar(
+                    update(UserTokenRow)
+                    .where(UserTokenRow.id == row.id, UserTokenRow.last_used_at.is_(None))
+                    .values(last_used_at=now)
+                    .returning(UserTokenRow.id)
                 )
-        return Person(row.user_id, Door.KEY)
+                if first:
+                    await _note(session, person, [("key_first_used", row.name)])
+                else:
+                    await session.execute(
+                        update(UserTokenRow)
+                        .where(UserTokenRow.id == row.id)
+                        .values(last_used_at=now)
+                    )
+        return person
 
     async def _from_website(self, token: str) -> Person:
         """The website signs a 5-minute pass for each signed-in person."""

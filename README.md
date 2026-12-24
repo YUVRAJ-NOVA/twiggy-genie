@@ -57,6 +57,7 @@ Every call creates a new user with that profile and returns `{"token": "twg_..."
 ```bash
 pnpm data:check      # reads the dataset and reports what is in it
 pnpm check           # code style, types, tests and website build
+pnpm check:neon      # the database tests once more, on your real Neon database (slower)
 ```
 
 Database tests create a temporary schema and delete it afterwards, so your data is never touched. GitHub runs the same checks on every push.

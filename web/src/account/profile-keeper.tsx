@@ -1,29 +1,24 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { auth } from "@/auth/client";
 import type { Taste } from "@/kitchen/api";
 import { useRemembered, useTaste } from "@/kitchen/store";
-import { getProfile, saveProfile, type Profile } from "./api";
+import { getProfile, Refused, saveProfile } from "./api";
+import { useNotice } from "./notice";
 
-/** What the dock says that the saved profile does not know yet. */
-function unsaved(saved: Profile): Partial<Profile> {
-  const { city, diet, avoid } = useTaste.getState();
-  // Until someone has confirmed their allergies, nothing is saved on their behalf.
-  if (!saved.allergens) return {};
-  return {
-    ...(city !== saved.city && { city }),
-    ...(diet !== saved.diet && { diet }),
-    ...([...avoid].sort().join() !== [...saved.allergens].sort().join() && { allergens: avoid }),
-  };
-}
-
-/** The signed-in person's profile, or nothing. */
+/** The signed-in person's profile, or nothing. Coming back to this tab checks for changes. */
 export function useProfile() {
   const ready = useRemembered();
   const id = auth.useSession().data?.user.id;
-  return useQuery({ queryKey: ["me", id], enabled: ready && !!id, queryFn: getProfile, staleTime: Infinity });
+  return useQuery({
+    queryKey: ["me", id],
+    enabled: ready && !!id,
+    queryFn: getProfile,
+    staleTime: 5000,
+    refetchOnWindowFocus: true,
+  });
 }
 
 /** Everything the kitchen must know to choose for this person. */
@@ -35,52 +30,82 @@ export function useMyTaste(): Taste {
   return { city, diet, avoid, home: known ? `${data.lat!.toFixed(4)},${data.lng!.toFixed(4)}` : undefined };
 }
 
-/** Keeps the choices in the dock and the saved profile the same. */
+/** Set just before signing out on purpose, so it is not reported as a surprise. */
+export const signingOut = { now: false };
+
+/** Keeps this browser and the saved profile the same. */
 export function ProfileKeeper() {
   const client = useQueryClient();
-  const id = auth.useSession().data?.user.id;
+  const ready = useRemembered();
+  const { data: session, isPending, error } = auth.useSession();
+  const id = session?.user.id;
   const { data: profile } = useProfile();
-  const loaded = !!profile;
-  const [failed, setFailed] = useState(false);
-  const save = useRef<() => void>(() => {});
-
-  useEffect(() => void useTaste.persist.rehydrate(), []);
+  const { notice, tell } = useNotice();
+  const { owner, unsaved } = useTaste();
 
   useEffect(() => {
-    if (!id || !loaded) return;
-    const known = () => client.getQueryData<Profile>(["me", id])!;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    void useTaste.persist.rehydrate();
+    // Another tab of this browser changed something.
+    const follow = (e: StorageEvent) => e.key === "genie-taste" && void useTaste.persist.rehydrate();
+    window.addEventListener("storage", follow);
+    return () => window.removeEventListener("storage", follow);
+  }, []);
 
-    save.current = async () => {
-      const change = unsaved(known());
+  useEffect(() => {
+    if (id && profile) useTaste.getState().adopt(id, profile);
+  }, [id, profile]);
+
+  const [attempt, setAttempt] = useState(0);
+  const waiting = !!profile?.allergens && owner === id && (unsaved.avoid.length > 0 || unsaved.diet !== null);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(async () => {
       try {
-        if (Object.keys(change).length) client.setQueryData(["me", id], await saveProfile(change));
-        setFailed(false);
-      } catch {
-        setFailed(true);
+        const now = await saveProfile({
+          ...(unsaved.avoid.length > 0 && { allergens: unsaved.avoid }),
+          ...(unsaved.diet && { diet: unsaved.diet }),
+        });
+        useTaste.getState().saved(unsaved);
+        client.setQueryData(["me", id], now);
+        client.invalidateQueries({ queryKey: ["history", id] });
+        tell(null);
+      } catch (e) {
+        if (e instanceof Refused && e.status === 409) {
+          // Another device chose a stricter diet meanwhile. The stricter one stays.
+          useTaste.getState().saved({ avoid: [], diet: unsaved.diet });
+          client.invalidateQueries({ queryKey: ["me", id] });
+          return tell({ text: e.message });
+        }
+        tell({ text: "Your last change is not saved", action: { label: "Try again", run: () => setAttempt((n) => n + 1) } });
       }
-    };
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [waiting, unsaved, attempt, client, id, tell]);
 
-    // The first time after signing in this also adds allergies that were chosen before it.
-    useTaste.getState().adopt(id, known());
-    const later = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => save.current(), 300);
-    };
-    later();
-    const stop = useTaste.subscribe((now) => now.owner === id && later());
-    return () => {
-      clearTimeout(timer);
-      stop();
-    };
-  }, [client, id, loaded]);
+  // Signed out elsewhere, or the login ended. The next person must not see these allergies, and
+  // this person must know that Genie no longer watches out for them.
+  const ended = ready && !isPending && !error && !session && owner !== null;
+  useEffect(() => {
+    if (!ended) return;
+    useTaste.getState().forget();
+    client.removeQueries({ queryKey: ["me"] });
+    if (!signingOut.now) tell({ text: "You are signed out, so your allergies are not used now" });
+    signingOut.now = false;
+  }, [ended, client, tell]);
 
-  if (!failed) return null;
+  if (!notice) return null;
   return (
     <div role="alert" className="fixed inset-x-0 top-3 z-50 mx-auto flex w-fit max-w-[92vw] items-center gap-3 rounded-2xl bg-[#d9261c] py-2 pr-2 pl-4 font-display font-semibold text-white shadow-[0_8px_30px_#0008]">
-      Your last change is not saved
-      <button type="button" onClick={() => save.current()} className="focus-ring min-h-11 cursor-pointer rounded-xl bg-white px-4 text-[#b3231a]">
-        Try again
+      {notice.text}
+      <button
+        type="button"
+        onClick={() => {
+          tell(null);
+          notice.action?.run();
+        }}
+        className="focus-ring min-h-11 cursor-pointer rounded-xl bg-white px-4 whitespace-nowrap text-[#b3231a]"
+      >
+        {notice.action?.label ?? "OK"}
       </button>
     </div>
   );

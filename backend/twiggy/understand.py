@@ -185,9 +185,10 @@ class Reader:
     def read(self, text: str, city: str, *, typing: bool = False) -> Meaning:
         """With `typing`, the last word may be unfinished: "bir" is on its way to "biryani"."""
         rest, limits = self._read_limits(plain(text[:LONGEST_TEXT]))
-        if rest.strip().isdecimal() and int(rest[:12]) >= self._cheapest:
+        only = rest.strip()
+        if only.isdecimal() and (number := int(only[:12])) >= self._cheapest:
             # Just "300" is a budget. A smaller number, such as "2", could mean anything.
-            rest, limits = "", replace(limits, max_price=min(int(rest[:12]), 10**6))
+            rest, limits = "", replace(limits, max_price=min(number, 10**6))
         tokens = _tokens(rest, typing=typing)
         here, similar, tokens = self._read_restaurant(tokens, city)
         meaning, wanted = self._read_wishes(self._join(tokens), limits)

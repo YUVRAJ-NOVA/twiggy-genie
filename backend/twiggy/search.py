@@ -118,6 +118,8 @@ class Suggestion(BaseModel):
 class OtherCity(BaseModel):
     city: str
     matches: int
+    km: int
+    """From the person's own city: how impossible a delivery from there would be."""
 
 
 class WhyNothing(BaseModel):
@@ -224,6 +226,7 @@ class Searcher:
         counts = [
             OtherCity(
                 city=city,
+                km=self._menu.km_between(ask.city, city),
                 matches=len(
                     _safe(
                         _matching(

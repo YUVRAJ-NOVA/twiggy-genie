@@ -3,6 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useChoices } from "@/account/choices";
 import { useMyTaste } from "@/account/profile-keeper";
 import { FoodArt } from "@/food/food-art";
 import { ALLERGEN_LABEL, DIET_LABEL, search, type Allergen, type Found, type PlateDish } from "./api";
@@ -144,9 +145,12 @@ function headline(r: Found, city: string, diet: string, asked: string) {
   return `No ${kind} in ${city} right now`;
 }
 
+const dishWords = (u: Found["understood"]) =>
+  u.read_as.filter((w) => isWord(w) && w.length > 2 && !u.unknown_words.includes(w)).join(" ");
+
 /** What Genie understood, so a wrong guess is easy to notice. */
 function heard({ understood: u }: Found) {
-  const what = u.read_as.filter((w) => isWord(w) && w.length > 2 && !u.unknown_words.includes(w)).join(" ");
+  const what = dishWords(u);
   return [
     what && what[0].toUpperCase() + what.slice(1),
     u.diet && DIET_LABEL[u.diet],
@@ -167,7 +171,8 @@ export function Results({
   onChange: (text: string) => void;
   onOpen: (dish: PlateDish) => void;
 }) {
-  const { city, diet, setCity } = useTaste();
+  const { city, diet } = useTaste();
+  const { offerCity } = useChoices();
   const taste = useMyTaste();
   // A space at the end matters: it says the last word is finished.
   const typed = text.trimStart();
@@ -208,6 +213,7 @@ export function Results({
   const dishes = (data.matches ? data.restaurants : data.alternatives).flatMap((r) =>
     r.dishes.map((d) => ({ ...d, restaurant: r.name })),
   );
+  const only = u.foods.length === 1 ? u.foods[0] : undefined;
   const notFound = u.unknown_words.filter(isWord);
   const understood = heard(data).slice(data.matches || !u.read_as.some((w) => w.length > 2 && !u.unknown_words.includes(w)) ? 0 : 1);
 
@@ -262,7 +268,7 @@ export function Results({
           <li aria-hidden="true" className="mr-1 font-display text-lg font-semibold">But it is in</li>
           {data.other_cities.map((c) => (
             <li key={c.city}>
-              <Pick onClick={() => setCity(c.city)}>
+              <Pick onClick={() => offerCity(c.city, { km: c.km, food: only, what: only?.replaceAll("-", " ") ?? dishWords(u) })}>
                 {c.city} <b className="text-[#ffc72c] tabular-nums">{c.matches}</b>
               </Pick>
             </li>

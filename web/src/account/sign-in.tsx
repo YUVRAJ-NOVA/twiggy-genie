@@ -8,17 +8,19 @@ import { useTaste } from "@/kitchen/store";
 import { saveProfile } from "./api";
 import { BigButton, Field, Problem, Sheet } from "./sheet";
 
-const SHORTEST_PASSWORD = 10;
+export const SHORTEST_PASSWORD = 10;
 
 const PROBLEMS: Record<string, string> = {
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "This email already has an account. Sign in instead.",
   USER_ALREADY_EXISTS: "This email already has an account. Sign in instead.",
   INVALID_EMAIL_OR_PASSWORD: "The email or the password is wrong.",
   INVALID_EMAIL: "Check the email address.",
+  INVALID_PASSWORD: "The password is wrong.",
+  PASSWORD_COMPROMISED: "This password was stolen from another website before. Choose a different one.",
   PASSWORD_TOO_SHORT: `Use at least ${SHORTEST_PASSWORD} letters or numbers.`,
 };
 
-const explain = (error: { code?: string; status: number }) =>
+export const explain = (error: { code?: string; status: number }) =>
   error.status === 429
     ? "Too many tries. Wait a minute."
     : (PROBLEMS[error.code ?? ""] ?? "That did not work. Check your internet and try again.");

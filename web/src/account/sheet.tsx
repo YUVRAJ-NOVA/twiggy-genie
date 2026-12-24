@@ -6,7 +6,11 @@ import { useEffect, useRef, type ReactNode } from "react";
 export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!box.current?.open) box.current?.showModal();
+    const dialog = box.current;
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    // The browser would choose the close button. A question wants its safe answer instead.
+    dialog.querySelector<HTMLElement>("[data-focus]")?.focus();
   }, []);
   return (
     <dialog

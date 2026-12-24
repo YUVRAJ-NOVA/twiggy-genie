@@ -6,10 +6,12 @@ import { useState } from "react";
 import { auth } from "@/auth/client";
 import { getCities } from "@/kitchen/api";
 import { useTaste } from "@/kitchen/store";
+import { useChoices } from "./choices";
 import { SignIn } from "./sign-in";
 
 export function Header() {
-  const { city, setCity } = useTaste();
+  const city = useTaste((s) => s.city);
+  const { chooseCity } = useChoices();
   const cities = useQuery({ queryKey: ["cities"], queryFn: getCities, staleTime: Infinity });
   const { data: session, isPending } = auth.useSession();
   const [asking, setAsking] = useState(false);
@@ -24,7 +26,7 @@ export function Header() {
           <span className="sr-only">City</span>
           <select
             value={city}
-            onChange={(e) => setCity(e.target.value)}
+            onChange={(e) => chooseCity(e.target.value)}
             className="focus-ring min-h-11 cursor-pointer rounded-full bg-white px-4 text-coal"
           >
             {(cities.data ?? [city]).map((c) => (

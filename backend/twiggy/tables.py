@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, MetaData, SmallInteger, Text, func
+from sqlalchemy import CheckConstraint, ForeignKey, Index, MetaData, SmallInteger, Text, func, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -112,8 +112,6 @@ class UserRow(Base):
             f"allergens <@ ARRAY[{_sql_list(Allergen)}]::text[]", name="known_allergens"
         ),
         CheckConstraint("budget > 0", name="budget"),
-        CheckConstraint("(lat IS NULL) = (lng IS NULL)", name="whole_position"),
-        CheckConstraint("lat BETWEEN -90 AND 90 AND lng BETWEEN -180 AND 180", name="position"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
@@ -126,10 +124,7 @@ class UserRow(Base):
     allergens: Mapped[list[str] | None] = mapped_column(
         ARRAY(Text), comment="Empty: not asked yet. An empty list: this person has none."
     )
-    city: Mapped[str | None] = mapped_column(Text)
-    address: Mapped[str | None] = mapped_column(Text)
-    lat: Mapped[float | None]
-    lng: Mapped[float | None]
+    city: Mapped[str | None] = mapped_column(Text, comment="Where this person is now")
     budget: Mapped[int | None] = mapped_column(comment="Whole rupees for a whole order")
     created_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now()
@@ -137,6 +132,42 @@ class UserRow(Base):
     delete_after: Mapped[datetime | None] = mapped_column(
         TIMESTAMP(timezone=True), index=True, comment="Only for test users"
     )
+
+
+class UserPlaceRow(Base):
+    """One address per city, so an address can never be used in the wrong city, and someone who
+    comes back finds the old one again."""
+
+    __tablename__ = "user_places"
+    __table_args__ = (
+        CheckConstraint("(lat IS NULL) = (lng IS NULL)", name="whole_position"),
+        CheckConstraint("lat BETWEEN -90 AND 90 AND lng BETWEEN -180 AND 180", name="position"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    city: Mapped[str] = mapped_column(Text, primary_key=True)
+    address: Mapped[str | None] = mapped_column(Text)
+    lat: Mapped[float | None]
+    lng: Mapped[float | None]
+
+
+class UserEventRow(Base):
+    """What was changed, when, and through which door. Nobody can edit or delete a line, so a
+    person can see if someone else, or an AI assistant, did something."""
+
+    __tablename__ = "user_events"
+    __table_args__ = (Index("ix_user_events_newest", "user_id", text("at DESC")),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.clock_timestamp()
+    )
+    kind: Mapped[str] = mapped_column(Text)
+    what: Mapped[str] = mapped_column(Text, comment="For example the allergen or the key's name")
+    by: Mapped[str] = mapped_column(Text, comment="website, or the name of a key")
 
 
 class UserTokenRow(Base):

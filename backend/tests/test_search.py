@@ -2,7 +2,7 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from twiggy.dataset import Allergen, load_dataset
@@ -353,8 +353,16 @@ def test_impossible_limits_still_get_the_nearest_option():
     assert result.alternatives
 
 
+# Letters that people never see, but that copying from other apps can bring along.
+unusual = st.text(
+    st.sampled_from("0123456789 \t\x1f\x85\u00a0\u200b\u0660\u0966\u00b2\u20b9,.-/'"), max_size=20
+)
+
+
 @settings(max_examples=500, deadline=None)
-@given(st.text(max_size=60), st.booleans())
+@example("0\x1f", False)
+@example("300\x1f", True)
+@given(st.text(max_size=60) | unusual, st.booleans())
 def test_strange_text_never_breaks_it(text: str, is_typing: bool):
     find(text, typing=is_typing)
 

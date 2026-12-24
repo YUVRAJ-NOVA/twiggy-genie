@@ -311,6 +311,12 @@ async def test_postgres_hides_other_people_even_if_our_code_forgets(engine: Asyn
         "SELECT * FROM auth_sessions",
         "SELECT private_key FROM auth_keys",
         "UPDATE dishes SET price = 1",
+        "INSERT INTO user_places (user_id, city) VALUES (:ravi, 'Pune')",
+        "UPDATE user_places SET user_id = :ravi",
+        "INSERT INTO user_events (user_id, kind, what, by) VALUES (:ravi, 'x', 'y', 'z')",
+        "INSERT INTO user_events (user_id, at, kind, what, by) VALUES (:asha, now(), '', '', '')",
+        "UPDATE user_events SET what = 'nothing happened'",
+        "DELETE FROM user_events",
         "INSERT INTO policies (version, rules) VALUES (99, '{}')",
     ],
 )
@@ -318,7 +324,10 @@ async def test_postgres_refuses_attacks_from_inside(engine: AsyncEngine, attack:
     asha, ravi = await two_people(engine)
     with pytest.raises(DBAPIError, match=r"permission denied|row-level security"):
         async with user_scope(engine, asha) as session:
-            await session.execute(text(attack), {"ravi": ravi} if ":ravi" in attack else {})
+            await session.execute(
+                text(attack),
+                {n: p for n, p in {"ravi": ravi, "asha": asha}.items() if f":{n}" in attack},
+            )
 
 
 async def test_connections_do_not_remember_the_last_person(engine: AsyncEngine) -> None:
@@ -398,14 +407,118 @@ async def test_profile_rules(
     assert (await client.patch("/api/me", headers=mine, json=change)).status_code == status
 
 
-async def test_moving_to_another_city_forgets_the_old_place(
-    client: httpx.AsyncClient, engine: AsyncEngine
-) -> None:
+# ---------- nothing important changes by accident ----------
+
+
+Mine = tuple[httpx.AsyncClient, dict[str, str]]
+
+
+@pytest.fixture
+async def asha(client: httpx.AsyncClient, engine: AsyncEngine) -> Mine:
+    """Vegetarian, no peanut, lives in Hyderabad."""
     mine = bearer(make_pass(await sign_up(engine)))
-    there = {"city": "Pune", "lat": 18.52, "lng": 73.86}
-    assert (await client.patch("/api/me", headers=mine, json=there)).json()["lat"] == 18.52
-    moved = (await client.patch("/api/me", headers=mine, json={"city": "Mumbai"})).json()
-    assert (moved["lat"], moved["lng"]) == (None, None)
+    start = {"diet": "veg", "allergens": ["peanut"], "city": "Hyderabad", "address": "4 Tank Road"}
+    assert (await client.patch("/api/me", headers=mine, json=start)).status_code == 200
+    return client, mine
+
+
+async def test_an_old_browser_tab_cannot_remove_an_allergy(asha: Mine) -> None:
+    client, mine = asha
+    await client.patch("/api/me", headers=mine, json={"allergens": ["soy"]})
+    # The old tab knows only peanut and adds egg. Soy, added on the phone, must survive.
+    me = await client.patch("/api/me", headers=mine, json={"allergens": ["peanut", "egg"]})
+    assert me.json()["allergens"] == ["egg", "peanut", "soy"]
+    me = await client.patch("/api/me", headers=mine, json={"allergens": []})
+    assert me.json()["allergens"] == ["egg", "peanut", "soy"]
+
+
+async def test_an_allergen_is_allowed_again_only_by_name(asha: Mine) -> None:
+    client, mine = asha
+    await client.patch("/api/me", headers=mine, json={"allergens": ["soy"]})
+    yes = {"leaving": {"allergens": ["peanut"]}}
+    me = await client.patch("/api/me", headers=mine, json=yes)
+    assert me.json()["allergens"] == ["soy"]
+
+
+@pytest.mark.parametrize(
+    ("change", "status"),
+    [
+        ({"diet": "jain"}, 200),  # Stricter needs no question.
+        ({"diet": "nonveg"}, 409),
+        ({"diet": "eggetarian"}, 409),
+        ({"diet": "nonveg", "leaving": {"diet": "jain"}}, 409),  # Said yes to something else.
+        ({"diet": "nonveg", "leaving": {"diet": "veg"}}, 200),
+        ({"city": "Hyderabad"}, 200),
+        ({"city": "Bengaluru"}, 409),
+        ({"city": "Bengaluru", "leaving": {"city": "Pune"}}, 409),
+        ({"city": "Bengaluru", "leaving": {"city": "Hyderabad"}}, 200),
+        ({"allergens": ["soy"], "leaving": {"allergens": ["soy"]}}, 422),
+    ],
+)
+async def test_giving_something_up_needs_a_clear_yes(
+    asha: Mine, change: dict[str, Any], status: int
+) -> None:
+    client, mine = asha
+    before = (await client.get("/api/me", headers=mine)).json()
+    answer = await client.patch("/api/me", headers=mine, json=change)
+    assert answer.status_code == status
+    if status != 200:
+        assert (await client.get("/api/me", headers=mine)).json() == before
+
+
+async def test_a_refused_change_changes_nothing_at_all(asha: Mine) -> None:
+    client, mine = asha
+    both = {"allergens": ["egg"], "budget": 900, "city": "Pune"}  # The city was not agreed.
+    assert (await client.patch("/api/me", headers=mine, json=both)).status_code == 409
+    me = (await client.get("/api/me", headers=mine)).json()
+    assert (me["allergens"], me["budget"], me["city"]) == (["peanut"], None, "Hyderabad")
+
+
+async def test_every_city_keeps_its_own_address(asha: Mine) -> None:
+    client, mine = asha
+
+    async def move(old: str, new: str, **more: Any) -> dict[str, Any]:
+        change = {"city": new, "leaving": {"city": old}, **more}
+        answer = await client.patch("/api/me", headers=mine, json=change)
+        assert answer.status_code == 200, answer.text
+        me: dict[str, Any] = answer.json()
+        return me
+
+    # A Hyderabad address must never show up, or be delivered to, in Bengaluru.
+    assert (await move("Hyderabad", "Bengaluru"))["address"] is None
+    await move("Bengaluru", "Pune", address="7 Lake View", lat=18.52, lng=73.86)
+    back = await move("Pune", "Hyderabad")
+    assert back["address"] == "4 Tank Road"
+    assert back["lat"] is None
+    assert [p["city"] for p in back["places"]] == ["Hyderabad", "Pune"]
+    assert (await move("Hyderabad", "Pune"))["lat"] == 18.52
+
+
+async def test_a_location_in_another_city_gives_an_offer(asha: Mine) -> None:
+    client, mine = asha
+    answer = await client.patch("/api/me", headers=mine, json={"lat": 18.52, "lng": 73.86})
+    assert (answer.status_code, answer.json()["nearest_city"]) == (422, "Pune")
+    answer = await client.patch("/api/me", headers=mine, json={"lat": 48.85, "lng": 2.35})
+    assert (answer.status_code, answer.json()["nearest_city"]) == (422, None)
+
+
+async def test_the_history_shows_who_did_what(asha: Mine) -> None:
+    client, mine = asha
+    made = await client.post("/api/tokens", headers=mine, json={"name": "Claude"})
+    key = bearer(made.json()["token"])
+    for _ in range(3):
+        await client.get("/api/me", headers=key)
+    await client.patch("/api/me", headers=mine, json={"leaving": {"allergens": ["peanut"]}})
+    seen = [
+        (e["kind"], e["what"], e["by"])
+        for e in (await client.get("/api/history", headers=mine)).json()
+    ]
+    assert seen[:3] == [
+        ("allergen_allowed", "peanut", "website"),
+        ("key_first_used", "Claude", "Claude"),
+        ("key_made", "Claude", "website"),
+    ]
+    assert (await client.get("/api/history", headers=key)).status_code == 403
 
 
 async def test_too_many_test_users_from_one_place(client: httpx.AsyncClient) -> None:

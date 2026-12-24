@@ -2,12 +2,14 @@
 
 import { motion } from "motion/react";
 import { useId } from "react";
+import { useChoices } from "@/account/choices";
 import { ALLERGEN_LABEL, ALLERGENS, DIET_LABEL, DIETS } from "./api";
 import { AllergenIcon, DietMark } from "./icons";
 import { useTaste } from "./store";
 
 export function DietPicker() {
-  const { diet, setDiet } = useTaste();
+  const diet = useTaste((s) => s.diet);
+  const { chooseDiet } = useChoices();
   const id = useId();
   return (
     <fieldset className="flex min-w-0">
@@ -18,7 +20,7 @@ export function DietPicker() {
             type="radio"
             name={id}
             checked={diet === d}
-            onChange={() => setDiet(d)}
+            onChange={() => chooseDiet(d)}
             className="peer absolute inset-0 cursor-pointer opacity-0"
           />
           {diet === d && (
@@ -33,7 +35,8 @@ export function DietPicker() {
 }
 
 export function AllergenPicker() {
-  const { avoid, toggle } = useTaste();
+  const avoid = useTaste((s) => s.avoid);
+  const { toggleAllergen } = useChoices();
   return (
     <fieldset className="flex min-w-0">
       <legend className="sr-only">Never serve me</legend>
@@ -46,7 +49,7 @@ export function AllergenPicker() {
             aria-pressed={banned}
             aria-label={`No ${ALLERGEN_LABEL[a].toLowerCase()}`}
             onClick={() => {
-              toggle(a);
+              toggleAllergen(a);
               navigator.vibrate?.(12);
             }}
             whileTap={{ scale: 0.86 }}

@@ -8,7 +8,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from twiggy import setup_db
-from twiggy.catalogue import count_rows
+from twiggy.catalogue import count_rows, read_catalogue
+from twiggy.dataset import load_dataset
 from twiggy.db import clean_url, session_scope
 from twiggy.kitchen import Kitchen
 from twiggy.policies import Policies, PoliciesMissing, current_policies, save_policies
@@ -25,6 +26,15 @@ async def test_loading_twice_changes_nothing(engine: AsyncEngine, database: Sett
     async with session_scope(engine) as session:
         assert await count_rows(session) == (120, 3000)
         assert await session.scalar(text("SELECT count(*) FROM policies")) == 1
+
+
+async def test_loading_repairs_a_changed_menu(engine: AsyncEngine, database: Settings) -> None:
+    async with session_scope(engine) as session:
+        await session.execute(text("UPDATE dishes SET price = price + 1 WHERE id = 'D0001'"))
+        assert await read_catalogue(session) != load_dataset(database.data_dir)
+    await setup_db.seed(engine, database)
+    async with session_scope(engine) as session:
+        assert await read_catalogue(session) == load_dataset(database.data_dir)
 
 
 async def test_migrations_match_the_tables_in_code(engine: AsyncEngine) -> None:

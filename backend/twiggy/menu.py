@@ -70,6 +70,14 @@ class Menu:
     def is_in_reach(self, city: str, home: Point) -> bool:
         return distance_km(self._centres[city], home) <= self._furthest_home_km
 
+    def nearest_city(self, home: Point) -> str | None:
+        """The city this place belongs to, if Twiggy delivers there."""
+        city = min(self.cities, key=lambda c: distance_km(self._centres[c], home))
+        return city if self.is_in_reach(city, home) else None
+
+    def km_between(self, one: str, other: str) -> int:
+        return round(distance_km(self._centres[one], self._centres[other]))
+
     def travel_km(self, city: str, home: Point | None = None) -> dict[str, float]:
         """Kilometres to each restaurant from home, or from the city centre without an address."""
         start = home or self._centres[city]

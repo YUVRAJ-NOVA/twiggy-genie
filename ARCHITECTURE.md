@@ -17,13 +17,23 @@ Browser -> Next.js website (web) -> FastAPI backend (backend) -> Postgres
 
 ## Decisions
 
-**Postgres keeps people apart, not only our code.** Row-level security shows a transaction only the rows of its own person. Neon's normal login ignores such rules, so every request first gives up that power with `SET LOCAL ROLE twiggy_user`. Tests run queries without any `WHERE` and still see one person. Removing that one line makes 12 tests fail.
+**Postgres keeps people apart, not only our code.** Row-level security shows a transaction only the rows of its own person. Neon's normal login ignores such rules, so every request first gives up that power by becoming `twiggy_user`, a role that must obey them. Tests run queries without any `WHERE` and still see one person. Removing that one line makes 12 tests fail.
 
 **An AI assistant cannot weaken someone's safety.** If a menu text tricks it into trying, the backend answers 403.
+
+**Safer is free; giving something up needs a yes.** Adding an allergy or a stricter diet saves at once. Allowing an allergen again, a looser diet or another city opens a yes/no card, and "No" has the focus. The server enforces this too: the request must name what is given up, for example `{"diet": "nonveg", "leaving": {"diet": "veg"}}`, or it answers 409. So a slip of the finger, a bug or an old browser tab cannot remove an allergy.
+
+**Every city has its own address.** Moving from Hyderabad to Bengaluru never carries the old address along, and coming back finds it again.
+
+**People can see what happened.** Changes to allergies, diet, city and keys go into a history that also names the assistant that made them. The database gives nobody the right to edit or delete a line.
+
+**Locks for code that does not exist yet.** `test_locks.py` looks at every table and every endpoint. A new table without row-level security, an endpoint that answers strangers, or a change that a key could make fails the tests by name.
 
 **"Not asked yet" is not "no allergies".** An empty value and an empty list are stored differently, and the website asks once.
 
 **The eval endpoint refuses allergens the dataset has no label for.** Accepting "sesame" would promise a check that nobody can do.
+
+**Stolen passwords are refused.** At sign-up the website asks haveibeenpwned.com, sending only the first 5 letters of a hash. If that service is down, sign-up still works.
 
 **A person's position is never part of an address.** It travels in a header, because addresses end up in log files.
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { connection } from "next/server";
 import { isAPIError } from "better-auth/api";
 import { getAuth } from "@/auth/server";
 import { HOME_HEADER } from "@/kitchen/api";
@@ -35,6 +36,8 @@ export async function askBackend(path: string, request: Request, headers: Header
 
 /** The same, for the person who is signed in. They get a pass that works for 5 minutes. */
 export async function askBackendAsMe(path: string, request: Request): Promise<Response> {
+  // Personal answers are made for each request, never while building the website.
+  await connection();
   // Another website must not be able to send changes with this person's cookie.
   if (request.method !== "GET" && request.headers.get("sec-fetch-site") !== "same-origin") {
     return say(403, "This request came from another website.");

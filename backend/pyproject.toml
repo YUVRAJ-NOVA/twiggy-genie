@@ -23,6 +23,7 @@ dev = [
     "httpx2",
     "hypothesis>=6.177.3",
     "mypy",
+    "pixeltable-pgserver>=0.7.2",
     "pytest",
     "ruff",
 ]

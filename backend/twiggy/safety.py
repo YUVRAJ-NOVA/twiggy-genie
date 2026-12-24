@@ -27,3 +27,9 @@ def fits_diet(dish: Dish, diet: Diet) -> bool:
 
 def is_safe(dish: Dish, diet: Diet, avoid: Collection[Allergen]) -> bool:
     return fits_diet(dish, diet) and dish.allergens.isdisjoint(avoid)
+
+
+def is_looser(new: Diet, *, than: Diet) -> bool:
+    """True if the new diet allows food that the old one does not."""
+    order = [Diet.JAIN, Diet.VEG, Diet.EGGETARIAN, Diet.NONVEG]
+    return order.index(new) > order.index(than)

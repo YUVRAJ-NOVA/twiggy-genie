@@ -1,6 +1,7 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { Pool } from "pg";
+import { refuseLeakedPasswords } from "./leaked-password";
 import { authOptions } from "./options";
 
 function required(name: string): string {
@@ -19,6 +20,7 @@ function create() {
     baseURL: site,
     secret: required("TWIGGY_AUTH_SECRET"),
     trustedOrigins: process.env.NODE_ENV === "development" ? [site, "http://127.0.0.1:3000"] : [site],
+    hooks: { before: refuseLeakedPasswords },
     database: new Pool({ connectionString: databaseUrl(), max: 5 }),
   });
 }

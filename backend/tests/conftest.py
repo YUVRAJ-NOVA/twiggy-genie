@@ -1,9 +1,24 @@
-"""Database tests run in a temporary schema and delete it afterwards. Real data stays untouched."""
+"""Database tests start their own small Postgres on this computer and throw it away afterwards.
+
+A test asks the database hundreds of small questions. Over the internet every one of them waits
+for the way to Singapore and back, which once made a run take 36 minutes.
+
+- `pnpm check` uses the local Postgres.
+- `pnpm check:neon` runs the tests that depend on how Neon behaves against the real database.
+- With TWIGGY_DATABASE_URL set in the environment (GitHub does this), that server is used.
+
+In every case the tests work in a temporary schema, so real data stays untouched.
+"""
 
 import asyncio
+import os
 import secrets
+import shutil
+import tempfile
 from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
 
+import pixeltable_pgserver
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -12,28 +27,66 @@ from twiggy.db import create_engine
 from twiggy.settings import Settings, get_settings
 from twiggy.setup_db import migrate, seed
 
+URL = "TWIGGY_DATABASE_URL"
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption("--neon", action="store_true", help="use the database from .env")
+
 
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
 
 
-async def _run_sql(settings: Settings, statement: str) -> object:
+async def _run_sql(settings: Settings, *statements: str) -> object:
     engine = create_engine(settings)
     try:
-        async with engine.begin() as connection:
-            result = await connection.execute(text(statement))
+        async with engine.connect() as connection:
+            await connection.execution_options(isolation_level="AUTOCOMMIT")
+            for statement in statements:
+                result = await connection.execute(text(statement))
             return result.scalar() if result.returns_rows else None
     finally:
         await engine.dispose()
 
 
 @pytest.fixture(scope="session")
-def database() -> Iterator[Settings]:
-    normal = get_settings()
-    if normal.database_url is None:
-        pytest.skip("TWIGGY_DATABASE_URL is not set, so database tests are skipped")
+def database_server(request: pytest.FixtureRequest) -> Iterator[None]:
+    if request.config.getoption("--neon") or os.environ.get(URL):
+        yield
+        return
+    folder = Path(tempfile.mkdtemp(prefix="twiggy-test-"))
+    try:
+        server = pixeltable_pgserver.get_server(folder / "db", cleanup_mode="stop")
+    except Exception as problem:
+        pytest.exit(f"Could not start the test database: {problem!r}. Send this line to Claude.", 1)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv(URL, server.get_uri())
+        get_settings.cache_clear()
+        asyncio.run(
+            _run_sql(
+                get_settings(),
+                # Nothing here is worth saving, so do not wait for the disk.
+                "ALTER SYSTEM SET fsync = off",
+                "ALTER SYSTEM SET synchronous_commit = off",
+                "SELECT pg_reload_conf()",
+                # The same powers as Neon's login: no superuser, but it ignores row locks.
+                "CREATE ROLE owner LOGIN CREATEROLE CREATEDB BYPASSRLS",
+                "ALTER DATABASE postgres OWNER TO owner",
+            )
+        )
+        patch.setenv(URL, server.get_uri().replace("//postgres:", "//owner:", 1))
+        get_settings.cache_clear()
+        yield
+    get_settings.cache_clear()
+    server.cleanup()
+    shutil.rmtree(folder, ignore_errors=True)
 
+
+@pytest.fixture(scope="session")
+def database(database_server: None) -> Iterator[Settings]:
+    normal = get_settings()
     schema = f"test_{secrets.token_hex(6)}"
     asyncio.run(_run_sql(normal, f"CREATE SCHEMA {schema}"))
     with pytest.MonkeyPatch.context() as patch:

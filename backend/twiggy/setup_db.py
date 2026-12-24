@@ -10,11 +10,12 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Connection, select
+from sqlalchemy import Connection, delete, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from twiggy.catalogue import read_catalogue, save_catalogue
+from twiggy.auth_tables import auth_keys
+from twiggy.catalogue import count_rows, read_catalogue, save_catalogue
 from twiggy.dataset import load_dataset
 from twiggy.db import DatabaseNotSet, create_engine, session_scope
 from twiggy.policies import Policies, save_policies
@@ -35,14 +36,19 @@ async def migrate(engine: AsyncEngine) -> None:
 
 async def seed(engine: AsyncEngine, settings: Settings) -> tuple[int, int]:
     data = load_dataset(settings.data_dir)
+    expected = len(data.restaurants), len(data.dishes)
     async with session_scope(engine) as session:
-        await save_catalogue(session, data)
+        # Usually everything is there already. Then there is nothing to send again.
+        ready = await count_rows(session) == expected and await read_catalogue(session) == data
+        if not ready:
+            await save_catalogue(session, data)
         if await session.scalar(select(PolicyRow.version).limit(1)) is None:
             await save_policies(session, Policies())
-    async with session_scope(engine) as session:
-        if await read_catalogue(session) != data:
-            raise RuntimeError("The database does not match the dataset files.")
-    return len(data.restaurants), len(data.dishes)
+    if not ready:
+        async with session_scope(engine) as session:
+            if await read_catalogue(session) != data:
+                raise RuntimeError("The database does not match the dataset files.")
+    return expected
 
 
 def make_auth_secret(env_file: Path) -> bool:
@@ -64,12 +70,18 @@ def make_auth_secret(env_file: Path) -> bool:
 
 async def run() -> None:
     started = time.perf_counter()
-    if make_auth_secret(REPO_ROOT / ".env"):
+    new_secret = make_auth_secret(REPO_ROOT / ".env")
+    if new_secret:
         print("Made a new sign-in secret and saved it in .env.")
     settings = get_settings()
     engine = create_engine(settings)
     try:
         await migrate(engine)
+        if new_secret:
+            # Signing keys were locked with the old secret and cannot be opened any more. The
+            # website makes a new one by itself. People only have to sign in again.
+            async with session_scope(engine) as session:
+                await session.execute(delete(auth_keys))
         print("Tables are ready.")
         restaurants, dishes = await seed(engine, settings)
     finally:

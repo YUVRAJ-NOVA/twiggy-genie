@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { ALLERGENS, DIETS } from "@/kitchen/api";
+import { ALLERGENS, DIETS, type Allergen, type Diet } from "@/kitchen/api";
+
+const placeSchema = z.object({
+  city: z.string(),
+  address: z.string().nullable(),
+  lat: z.number().nullable(),
+  lng: z.number().nullable(),
+});
 
 const profileSchema = z.object({
   diet: z.enum(DIETS).nullable(),
@@ -9,8 +16,17 @@ const profileSchema = z.object({
   lat: z.number().nullable(),
   lng: z.number().nullable(),
   budget: z.number().nullable(),
+  places: z.array(placeSchema),
 });
 export type Profile = z.infer<typeof profileSchema>;
+
+/**
+ * Allergens are only ever added. To allow one again, loosen the diet or move to another city,
+ * `leaving` must name what is given up; the server refuses it otherwise.
+ */
+export type ProfileChange = Partial<Omit<Profile, "places">> & {
+  leaving?: { allergens?: Allergen[]; diet?: Diet; city?: string };
+};
 
 const keySchema = z.object({
   id: z.string(),
@@ -23,24 +39,43 @@ export type Key = z.infer<typeof keySchema>;
 const newKeySchema = keySchema.extend({ token: z.string() });
 export type NewKey = z.infer<typeof newKeySchema>;
 
+const eventSchema = z.object({ at: z.string(), kind: z.string(), what: z.string(), by: z.string() });
+export type Event = z.infer<typeof eventSchema>;
+
 /** Its message can be shown to the person. */
-export class Refused extends Error {}
+export class Refused extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly nearestCity: string | null = null,
+  ) {
+    super(message);
+  }
+}
 
 async function ask<T>(path: string, schema: z.ZodType<T>, method = "GET", body?: object): Promise<T> {
   const answer = await fetch(path, {
     method,
     headers: body && { "content-type": "application/json" },
     body: body && JSON.stringify(body),
+    // One stuck request must not hold up the next ones, and never waits for ever.
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
   });
   if (!answer.ok) {
-    const { detail } = await answer.json().catch(() => ({}));
-    throw new Refused(typeof detail === "string" ? detail : "That did not work. Check it and try again.");
+    const { detail, nearest_city } = await answer.json().catch(() => ({}));
+    throw new Refused(
+      typeof detail === "string" ? detail : "That did not work. Check it and try again.",
+      answer.status,
+      typeof nearest_city === "string" ? nearest_city : null,
+    );
   }
   return schema.parse(answer.status === 204 ? undefined : await answer.json());
 }
 
 export const getProfile = () => ask("/api/me", profileSchema);
-export const saveProfile = (change: Partial<Profile>) => ask("/api/me", profileSchema, "PATCH", change);
+export const saveProfile = (change: ProfileChange) => ask("/api/me", profileSchema, "PATCH", change);
+export const getHistory = () => ask("/api/history", z.array(eventSchema));
 export const getKeys = () => ask("/api/tokens", z.array(keySchema));
 export const makeKey = (name: string, days: number | null) => ask("/api/tokens", newKeySchema, "POST", { name, days });
 export const removeKey = (id: string) => ask(`/api/tokens/${id}`, z.undefined(), "DELETE");

@@ -3,10 +3,13 @@
 import uuid
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse
 
 from twiggy.accounts import (
     CreatedToken,
+    Event,
     NewToken,
+    NotAgreed,
     Profile,
     ProfileChange,
     TokenInfo,
@@ -14,6 +17,7 @@ from twiggy.accounts import (
     change_profile,
     create_token,
     delete_token,
+    list_events,
     list_tokens,
     read_profile,
 )
@@ -28,19 +32,36 @@ async def me(engine: Engine, person: SomePerson) -> Profile:
     return await read_profile(engine, person)
 
 
-@router.patch("/me")
+@router.patch("/me", response_model=Profile)
 async def change_me(
     engine: Engine, counter: OpenCounter, person: WebsitePerson, change: ProfileChange
-) -> Profile:
+) -> Profile | JSONResponse:
     if "city" in change.model_fields_set:
         known_city(counter, change.city)
     if change.lat is not None and change.lng is not None:
+        home = Point(change.lat, change.lng)
         city = change.city or (await read_profile(engine, person)).city
         if city is None:
             raise HTTPException(422, "Choose a city first.")
-        if not counter.menu.is_in_reach(city, Point(change.lat, change.lng)):
-            raise HTTPException(422, f"This place is too far from {city}.")
-    return await change_profile(engine, person, change)
+        if not counter.menu.is_in_reach(city, home):
+            # The website can offer to move there instead of only saying no.
+            return JSONResponse(
+                {
+                    "detail": f"You seem to be far from {city}.",
+                    "nearest_city": counter.menu.nearest_city(home),
+                },
+                422,
+            )
+    try:
+        return await change_profile(engine, person, change)
+    except NotAgreed as problem:
+        raise HTTPException(409, str(problem)) from None
+
+
+@router.get("/history")
+async def history(engine: Engine, person: WebsitePerson) -> list[Event]:
+    """The newest changes to this account, and who made them."""
+    return await list_events(engine, person, count=30)
 
 
 @router.get("/tokens")

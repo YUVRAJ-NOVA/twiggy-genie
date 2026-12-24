@@ -60,10 +60,11 @@ const searchSchema = z.object({
   similar_restaurants: namesSchema,
   closed_now: namesSchema,
   hidden_for_safety: z.object({ diet: z.number(), allergens: z.partialRecord(z.enum(ALLERGENS), z.number()) }),
-  other_cities: z.array(z.object({ city: z.string(), matches: z.number() })),
+  other_cities: z.array(z.object({ city: z.string(), matches: z.number(), km: z.number() })),
   suggestions: z.array(z.object({ text: z.string(), food: z.string().nullable() })),
   change_one_limit: z.array(z.object({ limit: z.string(), value: z.number().nullable() })),
   understood: z.object({
+    foods: z.array(z.string()),
     read_as: z.array(z.string()),
     all_words_matched: z.boolean(),
     max_price: z.number().nullable(),
@@ -90,7 +91,11 @@ async function get<T>(path: string, schema: z.ZodType<T>, { home, ...taste }: Ta
     if (value === undefined) continue;
     for (const one of Array.isArray(value) ? value : [value]) query.append(key, String(one));
   }
-  const response = await fetch(`${path}?${query}`, { signal, headers: home ? { [HOME_HEADER]: home } : {} });
+  const response = await fetch(`${path}?${query}`, {
+    cache: "no-store",
+    signal: AbortSignal.any([AbortSignal.timeout(10_000), ...(signal ? [signal] : [])]),
+    headers: home ? { [HOME_HEADER]: home } : {},
+  });
   if (!response.ok) throw new Error(`Kitchen answered ${response.status}`);
   return schema.parse(await response.json());
 }

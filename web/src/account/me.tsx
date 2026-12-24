@@ -2,14 +2,17 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { auth } from "@/auth/client";
 import { Dock } from "@/kitchen/dock";
 import { useTaste } from "@/kitchen/store";
-import { Refused, saveProfile, type Profile } from "./api";
+import { Refused, saveProfile, type Profile, type ProfileChange } from "./api";
 import { Header } from "./header";
 import { Keys } from "./keys";
-import { useProfile } from "./profile-keeper";
+import { useQuestion } from "./choices";
+import { Part } from "./part";
+import { signingOut, useProfile } from "./profile-keeper";
+import { Devices, History } from "./safety";
 import { BigButton, Field, Problem, Sheet } from "./sheet";
 import { SignIn, WhatIEat } from "./sign-in";
 
@@ -42,9 +45,11 @@ export function Me() {
           )}
           {session && profile.data && (
             <div className="grid gap-x-16 gap-y-14 lg:grid-cols-2">
-              <Place profile={profile.data} />
+              <Place key={`${profile.data.city} ${profile.data.address}`} profile={profile.data} />
               <Budget key={profile.data.budget} profile={profile.data} />
               <Keys />
+              <History />
+              <Devices />
               <Leave />
             </div>
           )}
@@ -57,28 +62,25 @@ export function Me() {
   );
 }
 
-export function Part({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h2 className="font-display text-3xl leading-tight font-bold sm:text-4xl">{title}</h2>
-      <div className="mt-4">{children}</div>
-    </section>
-  );
-}
-
 function useSave() {
+  const ask = useQuestion((s) => s.ask);
   const client = useQueryClient();
   const id = auth.useSession().data?.user.id;
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function save(change: Partial<Profile>) {
+  async function save(change: ProfileChange) {
     setBusy(true);
     setProblem("");
     try {
       client.setQueryData(["me", id], await saveProfile(change));
       return true;
     } catch (e) {
+      const { lat, lng } = change;
+      if (e instanceof Refused && e.nearestCity && lat != null && lng != null) {
+        ask({ about: "city", to: e.nearestCity, position: { lat, lng } });
+        return false;
+      }
       setProblem(e instanceof Refused ? e.message : "Could not save this. Try again.");
       return false;
     } finally {
@@ -183,6 +185,7 @@ function Leave() {
   const [busy, setBusy] = useState(false);
 
   function gone() {
+    signingOut.now = false;
     // Allergies are private. The next person at this computer must not see them.
     forget();
     client.removeQueries({ queryKey: ["me"] });
@@ -196,8 +199,10 @@ function Leave() {
         <button
           type="button"
           onClick={async () => {
+            signingOut.now = true;
             const { error } = await auth.signOut();
             if (!error) gone();
+            else signingOut.now = false;
           }}
           className="focus-ring min-h-11 cursor-pointer rounded-full border-2 border-white/30 px-5 transition-colors hover:border-[#ffc72c] hover:text-[#ffc72c]"
         >
@@ -216,7 +221,9 @@ function Leave() {
               setBusy(true);
               setProblem("");
               const password = String(new FormData(e.currentTarget).get("password"));
+              signingOut.now = true;
               const { error } = await auth.deleteUser({ password });
+              if (error) signingOut.now = false;
               setBusy(false);
               if (error) setProblem(error.code === "INVALID_PASSWORD" ? "The password is wrong." : "That did not work. Try again.");
               else gone();
