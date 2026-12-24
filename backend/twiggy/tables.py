@@ -226,6 +226,10 @@ class CartRow(Base):
     avoid: Mapped[list[str]] = mapped_column(
         ARRAY(Text), server_default="{}", comment="Only for this order, on top of the profile"
     )
+    changing: Mapped[str | None] = mapped_column(
+        ForeignKey("orders.id"),
+        comment="Not empty: this is no new cart, but a change of that order",
+    )
 
 
 class CartItemRow(Base):
@@ -286,27 +290,24 @@ class ConfirmationRow(Base):
         TIMESTAMP(timezone=True), comment="When a second yes was asked for, for a large amount"
     )
     used_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
-
-
-class OrderStatus(StrEnum):
-    PLACED = "PLACED"
-    ACCEPTED = "ACCEPTED"
-    PREPARING = "PREPARING"
-    OUT_FOR_DELIVERY = "OUT_FOR_DELIVERY"
-    DELIVERED = "DELIVERED"
-    CANCELLED = "CANCELLED"
+    order_id: Mapped[str | None] = mapped_column(
+        Text, comment="The order it changes. For a new order, filled in when it is used"
+    )
 
 
 class OrderRow(Base):
     """Names, prices and the address are copied, so an old order never changes with the menu.
 
-    A trigger accepts an order only together with an unused confirmation. See the migration.
+    A trigger accepts an order, or a change of it, only together with an unused confirmation. The
+    status is not stored: it follows from the times. See the migrations.
     """
 
     __tablename__ = "orders"
     __table_args__ = (
-        CheckConstraint(f"status IN ({_sql_list(OrderStatus)})", name="status"),
         CheckConstraint("total > 0", name="total"),
+        CheckConstraint("prep_minutes BETWEEN 1 AND minutes", name="minutes"),
+        CheckConstraint("seconds_per_minute BETWEEN 1 AND 60", name="seconds_per_minute"),
+        CheckConstraint("kitchen_at >= placed_at", name="kitchen_at"),
         UniqueConstraint("id", "user_id"),
         Index("ix_orders_newest", "user_id", text("placed_at DESC")),
     )
@@ -314,7 +315,7 @@ class OrderRow(Base):
     id: Mapped[str] = mapped_column(Text, primary_key=True, comment="Short, to read out loud")
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     confirmation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("confirmations.id"), unique=True)
-    status: Mapped[str] = mapped_column(Text, server_default=OrderStatus.PLACED.value)
+    revision: Mapped[int] = mapped_column(SmallInteger, server_default="1")
     restaurant_id: Mapped[str] = mapped_column(Text)
     restaurant_name: Mapped[str] = mapped_column(Text)
     city: Mapped[str] = mapped_column(Text)
@@ -323,13 +324,27 @@ class OrderRow(Base):
     lng: Mapped[float | None]
     total: Mapped[int]
     minutes: Mapped[int] = mapped_column(SmallInteger, comment="Promised delivery time")
+    prep_minutes: Mapped[int] = mapped_column(SmallInteger)
+    seconds_per_minute: Mapped[int] = mapped_column(
+        SmallInteger,
+        comment="60 is real time. Less makes the kitchen and the ride faster, for demos",
+    )
     diet: Mapped[str] = mapped_column(Text, comment="The rules this order was checked against")
     avoid: Mapped[list[str]] = mapped_column(ARRAY(Text))
     placed_by: Mapped[str] = mapped_column(Text, comment="website, or the name of a key")
     placed_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now())
+    kitchen_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True),
+        comment="When the kitchen starts. Until then the order can change",
+    )
+    held_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    cancelled_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    changed_by: Mapped[str | None] = mapped_column(Text, comment="Who changed it last")
 
 
 class OrderItemRow(Base):
+    """A change adds lines with the next revision. The old ones stay."""
+
     __tablename__ = "order_items"
     __table_args__ = (
         CheckConstraint("quantity BETWEEN 1 AND 100", name="quantity"),
@@ -339,6 +354,7 @@ class OrderItemRow(Base):
     )
 
     order_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    revision: Mapped[int] = mapped_column(SmallInteger, primary_key=True, server_default="1")
     dish_id: Mapped[str] = mapped_column(Text, primary_key=True)
     user_id: Mapped[uuid.UUID]
     place: Mapped[int] = mapped_column(SmallInteger, comment="Same order as in the cart")
@@ -348,3 +364,31 @@ class OrderItemRow(Base):
     allergens: Mapped[list[str]] = mapped_column(ARRAY(Text))
     quantity: Mapped[int] = mapped_column(SmallInteger)
     price: Mapped[int]
+
+
+class OrderPaymentRow(Base):
+    """The ledger. A trigger writes it, so the sum always equals what the order costs now.
+
+    This is a simulation: no bank or card is involved. A real payment service would confirm each
+    of these lines.
+    """
+
+    __tablename__ = "order_payments"
+    __table_args__ = (
+        CheckConstraint("amount <> 0", name="amount"),
+        CheckConstraint("reason IN ('order', 'change', 'cancel')", name="reason"),
+        ForeignKeyConstraint(
+            ["order_id", "user_id"], ["orders.id", "orders.user_id"], ondelete="CASCADE"
+        ),
+        Index("ix_order_payments_order_id", "order_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    order_id: Mapped[str] = mapped_column(Text)
+    user_id: Mapped[uuid.UUID]
+    amount: Mapped[int] = mapped_column(comment="Whole rupees. Below zero: money back")
+    reason: Mapped[str] = mapped_column(Text)
+    by: Mapped[str] = mapped_column(Text, comment="website, or the name of a key")
+    at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.clock_timestamp()
+    )

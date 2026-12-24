@@ -8,6 +8,8 @@ import { SignIn, WhatIEat } from "@/account/sign-in";
 import { auth } from "@/auth/client";
 import type { PlateDish } from "@/kitchen/api";
 import { BillSheet } from "@/order/bill";
+import { useNews } from "@/order/live";
+import { Tracker } from "@/order/tracker";
 import { Panel } from "./panel";
 import { useCartUi, usePutDish } from "./use-cart";
 
@@ -15,6 +17,7 @@ import { useCartUi, usePutDish } from "./use-cart";
 export function CartKeeper() {
   const { waiting, wait, bill, setBill } = useCartUi();
   const session = auth.useSession();
+  useNews();
   const { data: profile } = useProfile();
   const put = usePutDish();
   const client = useQueryClient();
@@ -42,6 +45,7 @@ export function CartKeeper() {
   return (
     <>
       <Panel />
+      <Tracker />
       {bill && id && <BillSheet onClose={closeBill} />}
       {signingIn && (
         <SignIn

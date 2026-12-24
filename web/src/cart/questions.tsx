@@ -12,7 +12,7 @@ import { Tiffin } from "./tiffin";
 import { useCart, useCartUi, usePutDish } from "./use-cart";
 
 /** The dabba tips over and everything falls out. */
-function TipOver() {
+export function TipOver() {
   const foods = useCart()?.lines.slice(0, 3).map((l) => l.food) ?? [];
   return (
     <div className="relative h-40 overflow-hidden">

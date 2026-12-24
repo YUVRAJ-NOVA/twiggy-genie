@@ -37,15 +37,14 @@ function useCartKey() {
 
 export function useCart(): Cart | undefined {
   const { id, known, key } = useCartKey();
-  const open = useCartUi((s) => s.open);
   const { data } = useQuery({
     queryKey: key,
     enabled: !!known,
     queryFn: getCart,
     staleTime: 2000,
     refetchOnWindowFocus: true,
-    // An AI assistant may be filling this cart right now.
-    refetchInterval: () => (sending > 0 ? false : open ? 4000 : 20_000),
+    // Changes arrive by themselves, see order/live.ts. This is only for a broken line.
+    refetchInterval: () => (sending > 0 ? false : 60_000),
     // Never the cart of whoever was signed in before.
     placeholderData: (old, before) => (before?.queryKey[1] === id ? old : undefined),
   });
@@ -64,6 +63,7 @@ const NEW: Cart = {
   over_budget_by: 0,
   only_this_order: { diet: null, avoid: [] },
   can_order: false,
+  changing: null,
   more: [],
 };
 
@@ -82,7 +82,7 @@ function guess(cart: Cart, dish: PlateDish, quantity: number, insteadOf?: string
   return {
     ...cart,
     lines,
-    restaurant: lines.length ? (cart.restaurant ?? { id: "", name: restaurant, city: "" }) : null,
+    restaurant: lines.length || cart.changing ? (cart.restaurant ?? { id: "", name: restaurant, city: "" }) : null,
     count: lines.reduce((sum, l) => sum + l.quantity, 0),
     total,
     minutes: good.length ? Math.max(...good.map((l) => l.minutes)) : null,
@@ -96,6 +96,8 @@ const LOST = "Your dabba was not changed. Check your internet";
 let line: Promise<unknown> = Promise.resolve();
 let sending = 0;
 const wanted = new Map<string, number>();
+
+export const isSending = () => sending > 0;
 
 /** Waits until every tap has reached the server. */
 export const allSent = () => line;

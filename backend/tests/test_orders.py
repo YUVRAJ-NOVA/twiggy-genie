@@ -33,6 +33,12 @@ async def run(engine: AsyncEngine, sql: str, **values: Any) -> None:
         await session.execute(text(sql), values)
 
 
+def steady(order: dict[str, Any]) -> dict[str, Any]:
+    """Without the parts that count down."""
+    moving = ("now", "change_seconds_left", "minutes_left")
+    return {key: value for key, value in order.items() if key not in moving}
+
+
 async def refused(shopper: Shopper, confirmation_id: str, **more: Any) -> str:
     """Tries to order, makes sure that nothing was ordered, and returns the reason."""
     before = len(await shopper.orders())
@@ -59,10 +65,10 @@ async def test_the_normal_way(ravi: Shopper) -> None:
     order = answer.json()
     assert (order["status"], order["total"]) == ("PLACED", bill["total"])
     assert order["lines"] == bill["lines"]
-    assert await ravi.orders() == [order]
+    assert [steady(o) for o in await ravi.orders()] == [steady(order)]
     assert (await ravi.cart())["lines"] == [], "the cart is empty again"
     one_order = await ravi.client.get(f"/api/orders/{order['id']}", headers=ravi.headers)
-    assert one_order.json() == order
+    assert steady(one_order.json()) == steady(order)
 
 
 # ---------- ids that must not work ----------
@@ -82,7 +88,9 @@ async def test_a_used_id_orders_nothing_twice(ravi: Shopper) -> None:
     await ravi.put(CHEAP)  # The same cart again.
     again = await ravi.place(bill["confirmation_id"])
     assert again.json()["reason"] == "already_ordered"
-    assert again.json()["order"] == order, "whoever lost the first answer finds it here"
+    assert steady(again.json()["order"]) == steady(order), (
+        "whoever lost the first answer finds it here"
+    )
     assert len(await ravi.orders()) == 1
 
 
@@ -252,9 +260,11 @@ async def test_the_address_comes_only_from_the_profile(asha: Shopper) -> None:
 
 ORDER = """
     INSERT INTO orders (id, user_id, confirmation_id, restaurant_id, restaurant_name, city,
-                        total, minutes, diet, avoid, placed_by)
+                        total, minutes, prep_minutes, seconds_per_minute, kitchen_at, diet, avoid,
+                        placed_by)
     SELECT 'TWBYHAND22', CAST(:me AS uuid), {confirmation}, restaurant_id, 'x', 'Pune',
-           {total}, 30, 'veg', '{{}}', :by FROM carts WHERE user_id = CAST(:me AS uuid)
+           {total}, 30, 20, 6, now() + interval '3 minutes', 'veg', '{{}}', :by
+    FROM carts WHERE user_id = CAST(:me AS uuid)
 """
 ITEM = """
     INSERT INTO order_items (order_id, dish_id, user_id, place, name, food, veg_type, allergens,
@@ -319,10 +329,14 @@ async def test_postgres_opens_no_order_without_a_confirmation(
     await by_hand(order(), item())
     assert len(await shopper.orders()) == 1
     for attack in (
-        "UPDATE orders SET total = 1",
         "DELETE FROM orders",
         "UPDATE order_items SET price = 1",
-        "UPDATE orders SET status = 'DELIVERED'",
+        "DELETE FROM order_items",
+        "UPDATE orders SET placed_at = now()",
+        "UPDATE orders SET user_id = user_id",
+        "UPDATE order_payments SET amount = 1",
+        "INSERT INTO order_payments (order_id, user_id, amount, reason, by) "
+        "SELECT id, user_id, -500, 'cancel', 'me' FROM orders",
     ):
         with pytest.raises(DBAPIError, match=forbidden):
             await by_hand(attack)
@@ -346,7 +360,7 @@ async def test_an_order_keeps_its_prices_and_names(ravi: Shopper, engine: AsyncE
     order = (await ravi.place((await ravi.bill())["confirmation_id"])).json()
     try:
         await run(engine, "UPDATE dishes SET price = 9, name = 'Gone' WHERE id = :id", id=CHEAP.id)
-        assert await ravi.orders() == [order]
+        assert [steady(o) for o in await ravi.orders()] == [steady(order)]
     finally:
         undo = "UPDATE dishes SET price = :price, name = :name WHERE id = :id"
         await run(engine, undo, price=CHEAP.price, name=CHEAP.name, id=CHEAP.id)

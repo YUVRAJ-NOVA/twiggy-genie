@@ -2,7 +2,7 @@
 
 Order food in your own words, from Genie's web chat or any AI assistant that supports MCP. Every dish is checked against the user's diet and allergies in code, not just in the prompt.
 
-**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, search that understands typos, Hindi words and "no peanuts", accounts, keys for AI assistants, a cart that checks every dish again, orders that need a confirmation id, and the interactive home page. Live tracking, the MCP server and chat come next.
+**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, search that understands typos, Hindi words and "no peanuts", accounts, keys for AI assistants, a cart that checks every dish again, orders that need a confirmation id, holding, changing and cancelling an order with the money worked out, live tracking, and the interactive home page. The MCP server and chat come next.
 
 ## Run it
 
@@ -73,9 +73,19 @@ A dish that cannot be added gives status 409 with a `reason`, a sentence and up 
 | --- | --- |
 | `POST /api/cart/preview` | Shows the bill and gives a `confirmation_id`. Orders nothing |
 | `POST /api/orders` with `{"confirmation_id": "cnf_..."}` | Places the order. The id works once, for 5 minutes, for exactly that bill |
-| `GET /api/orders` | Shows your orders |
+| `GET /api/orders` | Shows your orders, with status, times and payments |
+| `POST /api/orders/{id}/hold` | The kitchen waits and the dishes go back into the cart. Change them, then preview and place again: the same order gets a new bill |
+| `POST /api/orders/{id}/go-on` | Keeps the order as it was. With `{"start_now": true}` the kitchen starts at once |
+| `POST /api/orders/{id}/cancel` | Cancels it and gives all the money back, until the cooking starts |
+| `GET /api/live` | Stays open and sends the current orders at every change (Server-Sent Events) |
 
 Above ₹2,000, or above the person's budget, the first attempt is always refused with the reason `ask_again`. After a clear yes, send the same id again with `"approved_total"` set to the amount on the bill.
+
+## The simulator
+
+An order waits 3 minutes before the kitchen starts. Holding it stretches this to 5 minutes, counted from the order. Then it goes PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY, DELIVERED by itself. One minute of cooking and riding takes 6 seconds, so a 40-minute order arrives after 4. All of these numbers are business rules in the `policies` table (`change_minutes`, `hold_minutes`, `seconds_per_minute`; 60 is real time).
+
+Payments are simulated as well. No bank or card is involved; the ledger shows what would be paid and refunded.
 
 ## Check it
 

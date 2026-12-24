@@ -145,7 +145,7 @@ class Explorer:
         skip: Collection[str],
         at_most: int | None,
         home: Point | None,
-        count: int = 4,
+        count: int = 8,
     ) -> list[PlateDish]:
         """The best other foods of one restaurant, inside what is left of the budget."""
         found = [

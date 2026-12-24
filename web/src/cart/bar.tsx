@@ -23,9 +23,9 @@ export function DabbaBar() {
           exit={{ y: 60, opacity: 0, scale: 0.8 }}
           whileTap={{ scale: 0.96 }}
           transition={{ type: "spring", stiffness: 380, damping: 24 }}
-          className={`dabba-bar focus-ring relative flex h-14 w-full max-w-md cursor-pointer items-center gap-3 rounded-2xl pr-4 pl-3 font-display font-bold text-white shadow-[0_6px_24px_#0004] ring-2 ring-white/25 sm:h-auto sm:w-auto sm:min-w-44 sm:rounded-3xl ${blocked ? "bg-[#b3231a]" : "bg-coal"}`}
+          className={`dabba-bar dock-bar focus-ring ${blocked ? "bg-[#b3231a]" : "bg-coal"}`}
         >
-          <span className="relative -mt-7 block h-17 w-14 shrink-0 sm:-mt-9 sm:h-20 sm:w-16">
+          <span className="relative -mt-7 block h-17 w-14 shrink-0">
             <Tiffin boxes={cart.lines.length} handle="#ffc72c" />
             <motion.span
               key={`${newest.dish_id} ${cart.lines.length}`}
@@ -37,14 +37,14 @@ export function DabbaBar() {
               <FoodArt food={newest.food} uid="drop" />
             </motion.span>
           </span>
-          <span className="flex flex-1 items-baseline justify-between gap-3 sm:flex-col sm:items-start sm:gap-0">
+          <span className="min-w-0 text-left">
             {blocked ? (
-              <span className="text-lg leading-tight">Look here first</span>
+              <span className="block text-lg leading-tight">Look here first</span>
             ) : (
               <>
-                <span className="text-2xl leading-none tabular-nums">₹{cart.total}</span>
-                <span className="text-sm font-semibold text-white/75 tabular-nums">
-                  {cart.count} {cart.count === 1 ? "dish" : "dishes"} · {cart.minutes} min
+                <span className="block text-2xl leading-none tabular-nums">₹{cart.total}</span>
+                <span className="block truncate text-sm font-semibold text-white/75 tabular-nums">
+                  {cart.changing ? "New dishes" : `${cart.count} ${cart.count === 1 ? "dish" : "dishes"} · ${cart.minutes} min`}
                 </span>
               </>
             )}

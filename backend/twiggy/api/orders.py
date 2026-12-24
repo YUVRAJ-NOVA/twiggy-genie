@@ -1,26 +1,28 @@
-"""The bill, placing an order and looking at old ones."""
+"""The bill, and everything that can happen to an order."""
 
+from collections.abc import Callable, Coroutine
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, Depends, Path, Request, Response
 from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field
 
-from twiggy.api.deps import Engine, OpenCounter, SomePerson
+from twiggy.api.deps import Engine, OpenCounter, SomePerson, rings
 from twiggy.orders import (
     Bill,
+    NoSuchOrder,
     Order,
     OrderRefusal,
     OrderRefused,
+    cancel,
+    go_on,
+    hold,
     list_orders,
     place,
     preview,
     read_order,
 )
-
-router = APIRouter(prefix="/api", tags=["orders"])
-
-REFUSALS: dict[int | str, dict[str, Any]] = {409: {"model": OrderRefusal}}
 
 
 class Placing(BaseModel):
@@ -31,40 +33,93 @@ class Placing(BaseModel):
     """Only after a refusal with `ask_again`, and only if the person said yes to this amount."""
 
 
-def _no(problem: OrderRefused) -> JSONResponse:
-    return JSONResponse(problem.refusal.model_dump(mode="json"), 409)
+class Holding(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    replace_cart: bool = False
+    """True only after the person agreed to empty a cart that is meant for another order."""
 
 
-@router.post("/cart/preview", response_model=Bill, responses=REFUSALS)
-async def show_bill(
-    engine: Engine, counter: OpenCounter, person: SomePerson
-) -> Bill | JSONResponse:
-    try:
-        return await preview(engine, counter, person)
-    except OrderRefused as problem:
-        return _no(problem)
+class GoingOn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    start_now: bool = False
 
 
-@router.post("/orders", status_code=201, response_model=Order, responses=REFUSALS)
+OrderId = Annotated[str, Path(pattern="^TW[0-9A-Z]{8}$")]
+
+
+class SaysNo(APIRoute):
+    """Every endpoint here says no in the same way."""
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        answer = super().get_route_handler()
+
+        async def handler(request: Request) -> Response:
+            try:
+                return await answer(request)
+            except OrderRefused as problem:
+                return JSONResponse(problem.refusal.model_dump(mode="json"), 409)
+            except NoSuchOrder:
+                # The same answer for "does not exist" and "belongs to someone else".
+                return JSONResponse({"detail": "There is no such order."}, 404)
+
+        return handler
+
+
+router = APIRouter(
+    prefix="/api",
+    tags=["orders"],
+    dependencies=[Depends(rings)],
+    route_class=SaysNo,
+    responses={409: {"model": OrderRefusal}},
+)
+
+
+@router.post("/cart/preview")
+async def show_bill(engine: Engine, counter: OpenCounter, person: SomePerson) -> Bill:
+    """Shows what would be ordered, or what would change, and orders nothing."""
+    return await preview(engine, counter, person)
+
+
+@router.post("/orders", status_code=201)
 async def place_order(
     engine: Engine, counter: OpenCounter, person: SomePerson, placing: Placing
-) -> Order | JSONResponse:
-    try:
-        return await place(engine, counter, person, placing.confirmation_id, placing.approved_total)
-    except OrderRefused as problem:
-        return _no(problem)
+) -> Order:
+    """Places the order, or changes the order that the cart was opened from."""
+    return await place(engine, counter, person, placing.confirmation_id, placing.approved_total)
 
 
 @router.get("/orders")
-async def orders(engine: Engine, person: SomePerson) -> list[Order]:
-    return await list_orders(engine, person, count=20)
+async def orders(engine: Engine, counter: OpenCounter, person: SomePerson) -> list[Order]:
+    return await list_orders(engine, counter, person, count=20)
 
 
 @router.get("/orders/{order_id}")
 async def one_order(
-    engine: Engine, person: SomePerson, order_id: Annotated[str, Path(pattern="^TW[0-9A-Z]{8}$")]
+    engine: Engine, counter: OpenCounter, person: SomePerson, order_id: OrderId
 ) -> Order:
-    order = await read_order(engine, person, order_id)
-    if order is None:
-        raise HTTPException(404, "There is no such order.")
-    return order
+    return await read_order(engine, counter, person, order_id)
+
+
+@router.post("/orders/{order_id}/hold")
+async def hold_order(
+    engine: Engine, counter: OpenCounter, person: SomePerson, order_id: OrderId, holding: Holding
+) -> Order:
+    """The kitchen waits while the dishes are changed in the cart."""
+    return await hold(engine, counter, person, order_id, replace_cart=holding.replace_cart)
+
+
+@router.post("/orders/{order_id}/go-on")
+async def let_order_go_on(
+    engine: Engine, counter: OpenCounter, person: SomePerson, order_id: OrderId, going: GoingOn
+) -> Order:
+    """Keeps the order as it is."""
+    return await go_on(engine, counter, person, order_id, start_now=going.start_now)
+
+
+@router.post("/orders/{order_id}/cancel")
+async def cancel_order(
+    engine: Engine, counter: OpenCounter, person: SomePerson, order_id: OrderId
+) -> Order:
+    return await cancel(engine, counter, person, order_id)

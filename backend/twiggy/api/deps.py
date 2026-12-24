@@ -1,5 +1,6 @@
 """Things every endpoint needs."""
 
+from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, Request
@@ -9,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from twiggy.accounts import Door, DoorKeeper, NotSignedIn, Person
 from twiggy.delivery import Point
 from twiggy.kitchen import Counter, Kitchen
+from twiggy.live import Bell
 
 
 async def get_counter(request: Request) -> Counter:
@@ -84,3 +86,18 @@ async def get_website_person(person: SomePerson) -> Person:
 
 
 WebsitePerson = Annotated[Person, Depends(get_website_person)]
+
+
+def get_bell(request: Request) -> Bell:
+    bell: Bell = request.app.state.bell
+    return bell
+
+
+TheBell = Annotated[Bell, Depends(get_bell)]
+
+
+async def rings(request: Request, person: SomePerson, bell: TheBell) -> AsyncIterator[None]:
+    """After a change, every open page of this person hears about it."""
+    yield
+    if request.method != "GET":
+        bell.ring(person.id)

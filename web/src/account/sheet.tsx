@@ -20,7 +20,7 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
       onPointerDown={(e) => e.target === box.current && box.current.close()}
       className="ticket-dialog"
     >
-      <div className="ticket relative px-6 pt-7 font-sans">
+      <div className="ticket no-scrollbar relative max-h-[calc(100dvh-1rem)] overflow-x-clip overflow-y-auto px-6 pt-7 font-sans">
         <button
           type="button"
           onClick={() => box.current?.close()}

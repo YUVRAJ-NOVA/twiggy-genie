@@ -85,7 +85,11 @@ def test_every_endpoint_asks_a_stranger_to_sign_in(database: None) -> None:
 
 def test_a_key_can_change_nothing_unless_it_is_listed_here(database: None) -> None:
     """Ordering is what a key is for. Allergies and keys never join this list."""
-    allowed = {"/api/cart", "/api/cart/dishes/{dish_id}", "/api/cart/preview", "/api/orders"}
+    order = "/api/orders/{order_id}"
+    allowed = {
+        *("/api/cart", "/api/cart/dishes/{dish_id}", "/api/cart/preview", "/api/orders"),
+        *(f"{order}/hold", f"{order}/go-on", f"{order}/cancel"),
+    }
     profile = {"diet": "veg", "allergens": ["peanut"], "city": "Pune", "budget": 500}
     with TestClient(app) as client:
         token = client.post("/api/eval/token", json=profile).json()["token"]

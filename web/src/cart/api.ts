@@ -30,13 +30,15 @@ const cartSchema = z.object({
   over_budget_by: z.number(),
   only_this_order: z.object({ diet: z.enum(DIETS).nullable(), avoid: z.array(z.enum(ALLERGENS)) }),
   can_order: z.boolean(),
+  /** This cart changes an order that was already placed. */
+  changing: z.object({ order_id: z.string(), restaurant: fromSchema, paid: z.number(), seconds_left: z.number() }).nullable(),
   more: z.array(dishSchema),
 });
 export type Cart = z.infer<typeof cartSchema>;
 
 /** Why the server did not put a dish in the cart, and what it offers instead. */
 export const refusalSchema = z.object({
-  reason: z.enum([...problemSchema.shape.reason.options, "ask_allergies_first", "other_restaurant", "too_many"]),
+  reason: z.enum([...problemSchema.shape.reason.options, "ask_allergies_first", "other_restaurant", "too_many", "changing_order"]),
   detail: z.string(),
   restaurant: fromSchema.nullable(),
   instead: z.array(dishSchema),

@@ -9,6 +9,7 @@ import { FoodArt } from "@/food/food-art";
 import { ALLERGEN_LABEL, DIET_LABEL, type Diet } from "@/kitchen/api";
 import { AllergenIcon, DietMark } from "@/kitchen/icons";
 import { useTaste } from "@/kitchen/store";
+import { CancelOrder, HoldAnyway } from "@/order/questions";
 import { Scooter } from "@/order/scooter";
 import { removeKey, saveProfile, type ProfileChange } from "./api";
 import { Card } from "./card";
@@ -36,6 +37,10 @@ export function QuestionCard() {
       return <NotForYou key={question.dish.id} question={question} onClose={close} />;
     case "empty_cart":
       return <EmptyCart onClose={close} />;
+    case "cancel_order":
+      return <CancelOrder order={question.order} onClose={close} />;
+    case "hold_order":
+      return <HoldAnyway order={question.order} onClose={close} />;
   }
 }
 

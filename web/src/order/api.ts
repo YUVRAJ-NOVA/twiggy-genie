@@ -28,23 +28,39 @@ const billSchema = z.object({
   budget: z.number().nullable(),
   ask_again: z.array(questionSchema),
   safety: z.object({ diet: z.enum(DIETS), avoid: z.array(z.enum(ALLERGENS)) }),
+  change: z.object({ order_id: z.string(), paid: z.number(), difference: z.number() }).nullable(),
 });
 export type Bill = z.infer<typeof billSchema>;
+
+const STATUSES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"] as const;
+export type Status = (typeof STATUSES)[number];
 
 const orderSchema = z.object({
   ...shared,
   id: z.string(),
-  status: z.enum(["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]),
-  arrives_at: z.string(),
+  status: z.enum(STATUSES),
   placed_at: z.string(),
   placed_by: z.string(),
+  on_hold: z.boolean(),
+  times: z.object({ ACCEPTED: z.string(), PREPARING: z.string(), OUT_FOR_DELIVERY: z.string(), DELIVERED: z.string() }),
+  now: z.string(),
+  seconds_per_minute: z.number(),
+  payments: z.array(z.object({ amount: z.number(), reason: z.enum(["order", "change", "cancel"]), by: z.string(), at: z.string() })),
+  refunded: z.number(),
+  warnings: z.array(z.string()),
 });
 export type Order = z.infer<typeof orderSchema>;
+
+export const newsSchema = z.object({ orders: z.array(orderSchema), cart_changed: z.boolean() });
 
 const refusalSchema = z.object({ reason: z.string(), detail: z.string(), order: orderSchema.nullable() });
 export type NoOrder = z.infer<typeof refusalSchema>;
 
 export const getBill = () => ask("/api/cart/preview", billSchema, "POST", {});
+/** The kitchen waits, and the dishes go back into the cart. */
+export const holdOrder = (id: string, replaceCart = false) => ask(`/api/orders/${id}/hold`, orderSchema, "POST", { replace_cart: replaceCart });
+export const goOn = (id: string, startNow = false) => ask(`/api/orders/${id}/go-on`, orderSchema, "POST", { start_now: startNow });
+export const cancelOrder = (id: string) => ask(`/api/orders/${id}/cancel`, orderSchema, "POST", {});
 export const getOrders = () => ask("/api/orders", z.array(orderSchema));
 
 /** What the server said when it did not order, or nothing if it never answered. */

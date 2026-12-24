@@ -103,10 +103,34 @@ body {
   .ask { text-align: left; }
 }
 
-/* Makes room for the dabba above the dock on phones. */
-@media (max-width: 639px) {
-  .kitchen:has(.dabba-bar) .stage { padding-bottom: 13.5rem; }
-  .kitchen:has(.dabba-bar) .plate { width: min(100%, 100svh - 22vw - 386px, 640px); min-width: 165px; }
+/* The cart and the order on its way. They sit above the dock, and beside it on wide screens. */
+.dock-bar {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  max-width: 28rem;
+  min-height: 3.5rem;
+  padding: 0 0.9rem 0 0.6rem;
+  border-radius: 1.25rem;
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 24px #0004, 0 0 0 2px #ffffff40;
+}
+@media (min-width: 1280px) {
+  .dock-bar { flex: none; width: 12.25rem; border-radius: 1.5rem; }
+}
+@media (max-width: 899px) {
+  .kitchen:has(.dock-bar) .stage { padding-bottom: 13.5rem; }
+  .kitchen:has(.dock-bar) .plate { width: min(100%, 100svh - 22vw - 386px, 640px); min-width: 165px; }
+}
+@media (min-width: 900px) and (max-width: 1279px) {
+  .kitchen:has(.dock-bar) .stage { padding-bottom: 11.5rem; }
+  .kitchen:has(.dock-bar) .plate { width: min(100%, calc(100svh - 235px)); }
 }
 
 /* ---------- materials ---------- */

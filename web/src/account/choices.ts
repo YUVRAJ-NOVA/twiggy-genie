@@ -5,6 +5,7 @@ import { auth } from "@/auth/client";
 import type { Refusal } from "@/cart/api";
 import type { Allergen, Diet, PlateDish } from "@/kitchen/api";
 import { useTaste } from "@/kitchen/store";
+import type { Order } from "@/order/api";
 import type { Key } from "./api";
 import { useProfile } from "./profile-keeper";
 
@@ -16,7 +17,9 @@ export type Question =
   | { about: "key"; key: Key }
   | { about: "new_cart"; dish: PlateDish; quantity: number; from: { id: string; name: string } }
   | { about: "refused"; refusal: Refusal; dish: PlateDish; insteadOf?: string }
-  | { about: "empty_cart" };
+  | { about: "empty_cart" }
+  | { about: "cancel_order"; order: Order }
+  | { about: "hold_order"; order: Order };
 
 export const useQuestion = create<{ question: Question | null; ask: (question: Question | null) => void }>((set) => ({
   question: null,

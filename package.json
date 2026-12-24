@@ -5,7 +5,7 @@
   "scripts": {
     "bootstrap": "pnpm install && uv sync --directory backend",
     "dev": "concurrently --kill-others --names api,web --prefix-colors green,yellow \"pnpm:dev:api\" \"pnpm:dev:web\"",
-    "dev:api": "uv run --directory backend uvicorn twiggy.main:app --reload --host 127.0.0.1 --port 8000",
+    "dev:api": "uv run --directory backend uvicorn twiggy.main:app --reload --timeout-graceful-shutdown 2 --host 127.0.0.1 --port 8000",
     "dev:web": "pnpm --filter web dev",
     "db:setup": "uv run --directory backend python -m twiggy.setup_db",
     "data:check": "uv run --directory backend python -m twiggy.dataset",

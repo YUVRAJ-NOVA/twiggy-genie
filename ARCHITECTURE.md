@@ -33,11 +33,23 @@ Browser -> Next.js website (web) -> FastAPI backend (backend) -> Postgres
 
 **The confirmation id lives in code, not in the prompt.** An AI can forget a rule, misread a chat or be tricked by a menu text. So the model never decides whether an order was confirmed. `preview` stores a random id (only its hash) together with a fingerprint of everything that was shown: dishes, amounts, prices, total, address, diet, allergies and budget. `place` accepts it only if it belongs to this person and this assistant, is at most 5 minutes old, was never used, and the fingerprint is still the same.
 
-**Postgres refuses an order without a confirmation.** A trigger on the `orders` table uses up the confirmation in the same step that opens the order. Two orders at the same moment cannot share one. More triggers check that each dish is safe, that each price is today's price and that the lines add up. A test writes orders by hand, past all our Python, and only the honest one gets in. Nobody who works for a customer has the right to change or delete an order.
+**Postgres refuses an order without a confirmation.** A trigger on the `orders` table uses up the confirmation in the same step that opens the order. Two orders at the same moment cannot share one. More triggers check that each dish is safe, that each price is today's price and that the lines add up. A test writes orders by hand, past all our Python, and only the honest one gets in. Nobody who works for a customer can delete an order, and changing one needs a new confirmation.
 
 **Large orders need a second yes, and nobody can skip the question.** Above ₹2,000 or over the budget, the first attempt is refused even if it claims that the person agreed. Only then does the exact amount open the way. For ₹2,000, the trigger checks this as well.
 
 **A lost answer never orders twice.** Sending a used id again returns the order that it opened. The website does this by itself when the connection breaks.
+
+**The simulator is a clock, not a worker.** An order stores when the kitchen starts, how long it cooks and how long the ride takes. Its status follows from the time, so nothing has to run in the background, a restart stops no order, and two servers can never disagree. Moving an order into the past in a test is the same as waiting.
+
+**Changing an order reuses the cart.** Holding an order puts its dishes back into the cart, which then remembers which order it changes. So a change goes through the same safety checks, the same bill and the same confirmation as a new order, and an assistant needs nothing new. The change stays with the restaurant. A confirmation made for a change cannot open a new order, and the other way round.
+
+**Doing nothing is always safe.** If the time runs out while someone is choosing, the kitchen starts with the order as it was, and the half-finished change is dropped. It can never turn into a second order.
+
+**The money follows the order by itself.** A trigger compares what was paid with what the order costs now and writes the difference into a ledger: more to pay, money back, or everything back after a cancellation. Nobody can write into the ledger by hand, and a cancelled order can only be refunded once. Old lines of a changed order stay in the database.
+
+**A new allergy also looks at orders on the way.** If someone adds an allergy after ordering, the order turns red and says which dish is not safe. Holding it leaves that dish out.
+
+**Changes arrive without a refresh.** Each open page keeps one line to the server (Server-Sent Events). It speaks at every new status, and when another device or an assistant changes a cart or an order. In between it sleeps, so nobody polls the database. With several servers, a page with an open order also looks for itself every 20 seconds.
 
 **The address comes only from the profile.** There is no field to send one with an order, so "deliver to 221B Baker Street" in a menu text leads nowhere. The website asks for an address before the first order. Test users have none; for them it stays empty and delivery times count from the city centre.
 

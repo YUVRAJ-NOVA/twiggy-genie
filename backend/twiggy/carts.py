@@ -6,11 +6,20 @@ the database, so neither an AI nor a changed browser can lie about them.
 
 from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import timedelta
 from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel
-from sqlalchemy import delete, exists, select, update
+from sqlalchemy import (
+    ColumnElement,
+    delete,
+    exists,
+    extract,
+    func,
+    select,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
@@ -20,8 +29,17 @@ from twiggy.db import user_scope
 from twiggy.delivery import Point
 from twiggy.explore import PlateDish
 from twiggy.kitchen import Counter
+from twiggy.policies import Policies
 from twiggy.safety import Diet, Problem, Reason, Rules, is_looser, problems
-from twiggy.tables import CartItemRow, CartRow, DishRow, RestaurantRow, UserPlaceRow, UserRow
+from twiggy.tables import (
+    CartItemRow,
+    CartRow,
+    DishRow,
+    OrderRow,
+    RestaurantRow,
+    UserPlaceRow,
+    UserRow,
+)
 
 
 class Line(BaseModel):
@@ -55,6 +73,17 @@ class OnlyThisOrder(BaseModel):
     avoid: list[Allergen]
 
 
+class Changing(BaseModel):
+    """This cart is a change of an order that was already placed."""
+
+    order_id: str
+    restaurant: From
+    """A changed order stays with its restaurant."""
+    paid: int
+    seconds_left: int
+    """Then the kitchen starts with the order as it was, and this change is dropped."""
+
+
 class Cart(BaseModel):
     version: int
     restaurant: From | None
@@ -68,6 +97,7 @@ class Cart(BaseModel):
     over_budget_by: int
     only_this_order: OnlyThisOrder
     can_order: bool
+    changing: Changing | None
     more: list[PlateDish]
     """Other good dishes of this restaurant that are safe and still fit the budget."""
 
@@ -78,6 +108,7 @@ class No(StrEnum):
     ASK_ALLERGIES_FIRST = "ask_allergies_first"
     OTHER_RESTAURANT = "other_restaurant"
     TOO_MANY = "too_many"
+    CHANGING_ORDER = "changing_order"
 
 
 class Refusal(BaseModel):
@@ -150,16 +181,42 @@ def _customer(user: UserRow, place: UserPlaceRow | None, cart: CartRow | None) -
     return Customer(rules, extra, place.address if place else None, home, user.budget)
 
 
-# The person with the address in their city and their cart, all as it is at this moment.
+# The person with the address in their city, their cart, and the order it changes (if any), all as
+# it is at this moment.
 _WHO = (
-    select(UserRow, UserPlaceRow, CartRow)
+    select(
+        UserRow,
+        UserPlaceRow,
+        CartRow,
+        OrderRow,
+        extract("epoch", OrderRow.kitchen_at - func.clock_timestamp()).label("seconds_left"),
+    )
     .outerjoin(
         UserPlaceRow,
         (UserPlaceRow.user_id == UserRow.id) & (UserPlaceRow.city == UserRow.city),
     )
     .outerjoin(CartRow, CartRow.user_id == UserRow.id)
+    .outerjoin(OrderRow, OrderRow.id == CartRow.changing)
     .execution_options(populate_existing=True)
 )
+
+
+def _changing(row: Any) -> Changing | None:
+    order: OrderRow | None = row.OrderRow
+    if order is None:
+        return None
+    return Changing(
+        order_id=order.id,
+        restaurant=From(id=order.restaurant_id, name=order.restaurant_name, city=order.city),
+        paid=order.total,
+        seconds_left=max(0, int(row.seconds_left)),
+    )
+
+
+def _too_late(row: Any) -> bool:
+    """The order that this cart was meant to change is already in the kitchen, or cancelled."""
+    order: OrderRow | None = row.OrderRow
+    return order is not None and (row.seconds_left <= 0 or order.cancelled_at is not None)
 
 
 async def read_cart(engine: AsyncEngine, counter: Counter, person: Person) -> Cart:
@@ -188,8 +245,13 @@ async def look_at_cart(
     first = rows[0]
     saved: CartRow | None = first.CartRow
     customer = _customer(first.UserRow, first.UserPlaceRow, saved)
+    if _too_late(first):
+        # Counts as empty. The next change of the cart clears it for real.
+        return customer, _cart(counter, customer, saved, None, None, [])
+    changing = _changing(first)
     if customer is None or first.CartItemRow is None:
-        return customer, _cart(counter, customer, saved, None, [])
+        restaurant_of_order = changing.restaurant if changing else None
+        return customer, _cart(counter, customer, saved, changing, restaurant_of_order, [])
     restaurant = _restaurant(first)
     km = counter.menu.km_from(restaurant, customer.home)
     in_cart = {row.DishRow.food for row in rows}
@@ -224,14 +286,15 @@ async def look_at_cart(
                 instead=instead,
             )
         )
-    return customer, _cart(counter, customer, saved, restaurant, lines)
+    return customer, _cart(counter, customer, saved, changing, _from(restaurant), lines)
 
 
 def _cart(
     counter: Counter,
     customer: Customer | None,
     saved: CartRow | None,
-    restaurant: Restaurant | None,
+    changing: Changing | None,
+    restaurant: From | None,
     lines: list[Line],
 ) -> Cart:
     good = [line for line in lines if not line.problems]
@@ -249,7 +312,7 @@ def _cart(
         )
     return Cart(
         version=saved.version if saved else 0,
-        restaurant=_from(restaurant) if restaurant else None,
+        restaurant=restaurant,
         lines=lines,
         count=sum(line.quantity for line in lines),
         total=total,
@@ -258,16 +321,17 @@ def _cart(
         over_budget_by=max(0, -left) if left is not None else 0,
         only_this_order=customer.extra if customer else OnlyThisOrder(diet=None, avoid=[]),
         can_order=bool(lines) and len(good) == len(lines),
+        changing=changing,
         more=more,
     )
 
 
-async def _open_cart(session: AsyncSession, person: Person) -> CartRow:
+async def open_cart(session: AsyncSession, person: Person) -> CartRow:
     """Locks the cart, so a phone and an AI assistant change it one after the other.
 
     If the change is refused, everything is rolled back, the new version too.
     """
-    return (
+    cart = (
         await session.scalars(
             insert(CartRow)
             .values(user_id=person.id)
@@ -277,6 +341,18 @@ async def _open_cart(session: AsyncSession, person: Person) -> CartRow:
             .returning(CartRow)
         )
     ).one()
+    if cart.changing is not None and not await session.scalar(
+        select(OrderRow.id).where(OrderRow.id == cart.changing, still_open())
+    ):
+        # The kitchen started without this change. What is left must not become a second order.
+        await clear_cart(session, person)
+        await session.refresh(cart)
+    return cart
+
+
+def still_open() -> ColumnElement[bool]:
+    """The kitchen has not started, so the order can still change."""
+    return OrderRow.cancelled_at.is_(None) & (OrderRow.kitchen_at > func.clock_timestamp())
 
 
 def _my_items(person: Person) -> Any:
@@ -299,7 +375,7 @@ async def put_dish(
     added twice. `leaving` is the id of the restaurant whose dishes the person agreed to drop.
     """
     async with user_scope(engine, person.id) as session:
-        cart = await _open_cart(session, person)
+        cart = await open_cart(session, person)
         if instead_of is not None and instead_of != dish_id:
             await _take_out(session, person, instead_of)
         if quantity == 0:
@@ -367,6 +443,16 @@ async def _put_in(
     if quantity > most:
         raise Refused(Refusal(reason=No.TOO_MANY, detail=f"At most {most} of one dish."))
 
+    changing = _changing(row)
+    if changing is not None and changing.restaurant.id != restaurant.id:
+        raise Refused(
+            Refusal(
+                reason=No.CHANGING_ORDER,
+                detail=f"Order {changing.order_id} stays with {changing.restaurant.name}. To order "
+                f"from {restaurant.name}, first keep or cancel that order.",
+                restaurant=changing.restaurant,
+            )
+        )
     if cart.restaurant_id != restaurant.id:
         still = await session.execute(
             select(CartItemRow.dish_id, *_RESTAURANT)
@@ -410,7 +496,7 @@ async def take_extra_care(
     in force.
     """
     async with user_scope(engine, person.id) as session:
-        cart = await _open_cart(session, person)
+        cart = await open_cart(session, person)
         before = Diet(cart.diet) if cart.diet else None
         stricter = diet if diet and (before is None or not is_looser(diet, than=before)) else before
         await session.execute(
@@ -423,15 +509,38 @@ async def take_extra_care(
 
 async def empty_cart(engine: AsyncEngine, counter: Counter, person: Person) -> Cart:
     async with user_scope(engine, person.id) as session:
-        await _open_cart(session, person)
+        cart = await open_cart(session, person)
+        if cart.changing is not None:
+            await let_go(session, counter.policies, person, cart.changing)
         await clear_cart(session, person)
         return await _read(session, counter, person)
 
 
-async def clear_cart(session: AsyncSession, person: Person) -> None:
+async def let_go(
+    session: AsyncSession, policies: Policies, person: Person, order_id: str, *, now: bool = False
+) -> None:
+    """Ends holding an order. It goes on as it was, after what is left of the normal time."""
+    if_held = OrderRow.held_at.is_not(None)
+    normal = OrderRow.placed_at + timedelta(minutes=policies.change_minutes)
+    await session.execute(
+        update(OrderRow)
+        .where(OrderRow.id == order_id, still_open(), *(() if now else (if_held,)))
+        .values(
+            held_at=None,
+            kitchen_at=func.clock_timestamp()
+            if now
+            else func.greatest(normal, func.clock_timestamp()),
+            changed_by=person.name,
+        )
+    )
+
+
+async def clear_cart(session: AsyncSession, person: Person, **then: Any) -> None:
+    """Takes everything out. `then` is what the empty cart is for, usually nothing."""
+    empty: dict[str, Any] = {"restaurant_id": None, "diet": None, "avoid": [], "changing": None}
     await session.execute(delete(CartItemRow).where(_my_items(person)))
     await session.execute(
         update(CartRow)
         .where(CartRow.user_id == person.id)
-        .values(restaurant_id=None, diet=None, avoid=[], version=CartRow.version + 1)
+        .values({**empty, **then, "version": CartRow.version + 1})
     )

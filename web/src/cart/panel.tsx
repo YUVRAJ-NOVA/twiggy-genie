@@ -1,13 +1,16 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { useQuestion } from "@/account/choices";
 import { useNotice } from "@/account/notice";
 import { Problem } from "@/account/sheet";
 import { FoodArt } from "@/food/food-art";
 import { ALLERGEN_LABEL, DIET_LABEL, type PlateDish } from "@/kitchen/api";
 import { DietMark } from "@/kitchen/icons";
+import { goOn } from "@/order/api";
+import { clock, momentOf, useLive, useServerNow } from "@/order/live";
 import type { Cart, Line } from "./api";
 import { Tiffin } from "./tiffin";
 import { asDish, useCart, useCartUi, usePutDish } from "./use-cart";
@@ -46,7 +49,7 @@ function Inside({ cart, onClose }: { cart: Cart; onClose: () => void }) {
     <div className="flex h-full flex-col bg-[#ffc72c] text-coal">
       <header className="flex items-start justify-between gap-3 px-5 pt-4">
         <div>
-          <h2 className="font-modak text-5xl leading-none">Dabba</h2>
+          <h2 className="font-modak text-5xl leading-none">{cart.changing ? "Badlo!" : "Dabba"}</h2>
           <p className="mt-0.5 font-display text-lg leading-tight font-semibold">{cart.restaurant?.name}</p>
         </div>
         <button
@@ -68,7 +71,8 @@ function Inside({ cart, onClose }: { cart: Cart; onClose: () => void }) {
         {care.length > 0 && (
           <p className="mb-3 w-fit rounded-xl bg-white px-3 py-1.5 font-display font-semibold">This order: {care.join(", ")}</p>
         )}
-        {cart.lines.length === 0 ? (
+        {cart.changing && <TimeToChange orderId={cart.changing.order_id} />}
+        {cart.lines.length === 0 && !cart.changing ? (
           <div className="grid h-full place-content-center justify-items-center gap-3 pb-10 text-center">
             <span className="block h-28 w-24">
               <Tiffin boxes={0} />
@@ -79,17 +83,21 @@ function Inside({ cart, onClose }: { cart: Cart; onClose: () => void }) {
           <>
             <Stack cart={cart} />
             <More cart={cart} />
-            <button
-              type="button"
-              onClick={() => ask({ about: "empty_cart" })}
-              className="focus-ring mx-auto mt-4 block min-h-11 cursor-pointer rounded-xl px-3 font-display font-semibold underline underline-offset-4"
-            >
-              Empty the dabba
-            </button>
+            {cart.changing ? (
+              <KeepIt orderId={cart.changing.order_id} onDone={onClose} />
+            ) : (
+              <button
+                type="button"
+                onClick={() => ask({ about: "empty_cart" })}
+                className="focus-ring mx-auto mt-4 block min-h-11 cursor-pointer rounded-xl px-3 font-display font-semibold underline underline-offset-4"
+              >
+                Empty the dabba
+              </button>
+            )}
           </>
         )}
       </div>
-      {cart.lines.length > 0 && <Foot cart={cart} />}
+      {(cart.lines.length > 0 || cart.changing) && <Foot cart={cart} />}
     </div>
   );
 }
@@ -223,8 +231,49 @@ function More({ cart }: { cart: Cart }) {
   );
 }
 
+/** The kitchen waits this long. Then it starts with the order as it was. */
+function TimeToChange({ orderId }: { orderId: string }) {
+  const order = useLive((s) => s.orders.find((o) => o.id === orderId));
+  const now = useServerNow(!!order);
+  if (!order) return null;
+  const left = momentOf(order, now).secondsToChange;
+  return (
+    <p className={`mb-4 flex items-center justify-between rounded-2xl px-4 py-2.5 font-display text-lg leading-tight font-semibold text-white ${left < 60 ? "bg-[#b3231a]" : "bg-coal"}`}>
+      The kitchen waits
+      <span className="text-3xl leading-none font-bold tabular-nums">{clock(left)}</span>
+    </p>
+  );
+}
+
+function KeepIt({ orderId, onDone }: { orderId: string; onDone: () => void }) {
+  const client = useQueryClient();
+  const tell = useNotice((s) => s.tell);
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          useLive.getState().update(await goOn(orderId));
+          onDone();
+        } catch {
+          tell({ text: "That did not work. Your order goes on as it was" });
+        }
+        void client.invalidateQueries({ queryKey: ["cart"] });
+        setBusy(false);
+      }}
+      className="focus-ring mx-auto mt-4 block min-h-11 cursor-pointer rounded-xl px-3 font-display font-semibold underline underline-offset-4"
+    >
+      Keep my order as it was
+    </button>
+  );
+}
+
 function Foot({ cart }: { cart: Cart }) {
-  const { total, budget, over_budget_by: over, minutes } = cart;
+  const { total, budget, over_budget_by: over, minutes, changing } = cart;
+  const more = changing ? total - changing.paid : 0;
   const setBill = useCartUi((s) => s.setBill);
   return (
     <footer className="bg-coal px-5 pt-4 pb-5 font-display text-white">
@@ -232,6 +281,12 @@ function Foot({ cart }: { cart: Cart }) {
         <p className="text-5xl leading-none font-bold tabular-nums">₹{total}</p>
         {minutes !== null && <p className="text-2xl leading-none font-bold tabular-nums">{minutes} min</p>}
       </div>
+      {changing && cart.lines.length > 0 && (
+        <p className="mt-2 flex justify-between text-lg font-semibold tabular-nums">
+          <span className="text-white/75">₹{changing.paid} paid</span>
+          <span className="text-[#ffc72c]">{more > 0 ? `₹${more} more` : more < 0 ? `₹${-more} back` : "Same price"}</span>
+        </p>
+      )}
       {budget !== null && (
         <>
           <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/20">
@@ -253,7 +308,7 @@ function Foot({ cart }: { cart: Cart }) {
         disabled={!cart.can_order}
         className="focus-ring mt-4 min-h-13 w-full cursor-pointer rounded-full bg-[#ffc72c] px-6 text-lg font-bold text-coal transition-transform active:scale-[.97] disabled:cursor-default disabled:bg-white/20 disabled:text-white"
       >
-        {cart.can_order ? "See the bill" : "First fix the red box"}
+        {!cart.lines.length ? "Choose a dish" : !cart.can_order ? "First fix the red box" : changing ? "See the new bill" : "See the bill"}
       </button>
     </footer>
   );

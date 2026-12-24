@@ -12,6 +12,7 @@ import { FoodArt } from "@/food/food-art";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/kitchen/api";
 import { getBill, placeOrder, whyNot, type Bill, type Order } from "./api";
 import { Scooter } from "./scooter";
+import { clock, momentOf, useLive, useServerNow } from "./live";
 import { SlideToOrder } from "./slide";
 
 const CHANGED = "Something changed. This is the new bill.";
@@ -55,6 +56,7 @@ export function BillSheet({ onClose }: { onClose: () => void }) {
       const placed = await placeOrder(bill, approved);
       answered = true;
       setOrder(placed);
+      useLive.getState().update(placed);
       client.invalidateQueries({ queryKey: ["cart"] });
       client.invalidateQueries({ queryKey: ["orders"] });
     } catch (e) {
@@ -144,6 +146,14 @@ function Paper({ bill, note, busy, tries, onSend, onOld }: { bill: Bill; note: s
         <p className="text-5xl leading-none font-bold tabular-nums">₹{bill.total}</p>
         <p className="text-2xl leading-none font-bold tabular-nums">{bill.minutes} min</p>
       </div>
+      {bill.change && (
+        <p className="mt-2.5 flex items-baseline justify-between font-display text-lg font-semibold tabular-nums">
+          <span className="text-[#5f5a53]">₹{bill.change.paid} paid</span>
+          <span className={bill.change.difference > 0 ? "text-[#a3190f]" : "text-[#0f6b32]"}>
+            {bill.change.difference > 0 ? `₹${bill.change.difference} more to pay` : bill.change.difference < 0 ? `₹${-bill.change.difference} comes back` : "Nothing more to pay"}
+          </span>
+        </p>
+      )}
       <Where bill={bill} />
       {checked.length > 0 && (
         <p className="mt-3 flex gap-2 font-semibold text-[#0f6b32]">
@@ -156,7 +166,7 @@ function Paper({ bill, note, busy, tries, onSend, onOld }: { bill: Bill; note: s
       ))}
       <div className="mt-4 space-y-3">
         <Problem>{note}</Problem>
-        <SlideToOrder key={tries} busy={busy} disabled={!bill.address} onOrder={onSend} />
+        <SlideToOrder key={tries} words={bill.change ? "Slide to change" : "Slide to order"} busy={busy} disabled={!bill.address} onOrder={onSend} />
       </div>
     </div>
   );
@@ -265,7 +275,10 @@ function Pile({ bill }: { bill: Bill }) {
 }
 
 function Done({ order, onClose }: { order: Order; onClose: () => void }) {
-  const at = new Date(order.arrives_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  const last = order.payments.at(-1);
+  const changed = last?.reason === "change" ? last.amount : 0;
+  const track = useLive((s) => s.track);
+  const left = momentOf(order, useServerNow(true)).secondsToChange;
   return (
     <Sheet label="Ordered" onClose={onClose}>
       <div aria-hidden="true" className="relative -mx-6 -mt-7 mb-5 h-44 overflow-hidden rounded-t-[1.25rem] bg-[#ffc72c]">
@@ -296,14 +309,23 @@ function Done({ order, onClose }: { order: Order; onClose: () => void }) {
       </div>
       <h2 className="font-modak text-5xl leading-none">Ho gaya!</h2>
       <p className="mt-2 text-lg leading-snug">
-        {order.restaurant.name} has your order. It should arrive around <b className="font-semibold">{at}</b>.
+        {changed < 0 && `₹${-changed} comes back to you. `}
+        {changed > 0 && `₹${changed} more is paid. `}
+        The kitchen starts in <b className="font-semibold tabular-nums">{clock(left)}</b>. Until then you can still change or cancel it.
       </p>
       <p className="mt-4 flex items-baseline justify-between border-y-2 border-dashed border-[#d8d2c8] py-3 font-display">
         <span className="text-xl font-bold tracking-wide">{order.id}</span>
         <span className="text-3xl font-bold tabular-nums">₹{order.total}</span>
       </p>
       <div className="mt-5">
-        <BigButton onClick={onClose}>Mast!</BigButton>
+        <BigButton
+          onClick={() => {
+            onClose();
+            track(order.id);
+          }}
+        >
+          Track it
+        </BigButton>
       </div>
     </Sheet>
   );

@@ -11,8 +11,10 @@ const LARGEST_BODY = 10_000;
 
 const say = (status: number, detail: string) => Response.json({ detail }, { status });
 
+type Options = { stream?: boolean };
+
 /** Passes a browser request to the backend, so its address never reaches the browser. */
-export async function askBackend(path: string, request: Request, headers: HeadersInit = {}): Promise<Response> {
+export async function askBackend(path: string, request: Request, headers: HeadersInit = {}, { stream }: Options = {}): Promise<Response> {
   const url = new URL(path, BACKEND_URL);
   url.search = new URL(request.url).search;
   const home = request.headers.get(HOME_HEADER);
@@ -24,11 +26,17 @@ export async function askBackend(path: string, request: Request, headers: Header
       body,
       headers: { ...(body ? { "content-type": "application/json" } : {}), ...(home ? { [HOME_HEADER]: home } : {}), ...headers },
       cache: "no-store",
-      signal: AbortSignal.timeout(6000),
+      // A stream ends when the browser leaves. Everything else must answer soon.
+      signal: stream ? request.signal : AbortSignal.timeout(6000),
     });
     return new Response(answer.status === 204 ? null : answer.body, {
       status: answer.status,
-      headers: { "content-type": "application/json", "cache-control": "no-store" },
+      headers: {
+        "content-type": stream && answer.ok ? "text/event-stream" : "application/json",
+        "cache-control": "no-store, no-transform",
+        // Some servers in between collect an answer before they pass it on.
+        ...(stream && { "x-accel-buffering": "no" }),
+      },
     });
   } catch {
     return say(503, "The kitchen is not answering.");
@@ -56,7 +64,7 @@ async function passFor(request: Request, mayRemember: boolean): Promise<string> 
 }
 
 /** The same, for the person who is signed in. They get a pass that works for 5 minutes. */
-export async function askBackendAsMe(path: string, request: Request): Promise<Response> {
+export async function askBackendAsMe(path: string, request: Request, options?: Options): Promise<Response> {
   // Personal answers are made for each request, never while building the website.
   await connection();
   // Another website must not be able to send changes with this person's cookie.
@@ -71,5 +79,5 @@ export async function askBackendAsMe(path: string, request: Request): Promise<Re
     console.error(problem);
     return say(503, "The kitchen is not answering.");
   }
-  return askBackend(path, request, { authorization: `Bearer ${token}` });
+  return askBackend(path, request, { authorization: `Bearer ${token}` }, options);
 }
