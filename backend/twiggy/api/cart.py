@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from twiggy.api.deps import Engine, OpenCounter, SomePerson, rings
 from twiggy.carts import (
+    DISH_ID,
     Cart,
     NoSuchDish,
     Refusal,
@@ -22,8 +23,7 @@ from twiggy.safety import Diet
 
 router = APIRouter(prefix="/api/cart", tags=["cart"], dependencies=[Depends(rings)])
 
-DISH = r"^D[0-9]{4}$"
-DishId = Annotated[str, Field(pattern=DISH)]
+DishId = Annotated[str, Field(pattern=DISH_ID)]
 RestaurantId = Annotated[str, Field(pattern=r"^R[0-9]{3}$")]
 REFUSALS: dict[int | str, dict[str, Any]] = {409: {"model": Refusal}}
 
@@ -56,7 +56,7 @@ async def put(
     engine: Engine,
     counter: OpenCounter,
     person: SomePerson,
-    dish_id: Annotated[str, Path(pattern=DISH)],
+    dish_id: Annotated[str, Path(pattern=DISH_ID)],
     amount: Amount,
 ) -> Cart | JSONResponse:
     try:

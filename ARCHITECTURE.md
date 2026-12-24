@@ -3,9 +3,9 @@
 This file grows with the project and describes only what exists now.
 
 ```
-Browser -> Next.js website (web) -> FastAPI backend (backend) -> Postgres
-                                                                    ^
-                                     dataset files (data) -- pnpm db:setup
+Browser      ----> Next.js website (web) -> FastAPI backend (backend) -> Postgres
+AI assistant ----> /mcp ------^                                             ^
+                                             dataset files (data) -- pnpm db:setup
 ```
 
 ## Who is asking
@@ -52,6 +52,18 @@ Browser -> Next.js website (web) -> FastAPI backend (backend) -> Postgres
 **Changes arrive without a refresh.** Each open page keeps one line to the server (Server-Sent Events). It speaks at every new status, and when another device or an assistant changes a cart or an order. In between it sleeps, so nobody polls the database. With several servers, a page with an open order also looks for itself every 20 seconds.
 
 **The address comes only from the profile.** There is no field to send one with an order, so "deliver to 221B Baker Street" in a menu text leads nowhere. The website asks for an address before the first order. Test users have none; for them it stays empty and delivery times count from the city centre.
+
+**The MCP server has no rules of its own.** Its 8 tools call the same functions as the website: the same search, cart, preview and order code, and behind them the same Postgres triggers. So an assistant has no weaker side door, and a rule that changes, changes for everyone.
+
+**Large orders ask the human, not the model.** If the assistant's app can show questions (MCP elicitation), our server puts "₹2,387 is a large order. Order it?" in front of the person, and only their answer counts. Even a tricked model cannot say yes for them. Older apps get the refusal described above, which the model has to bring back to the person.
+
+**Tools never drop an argument silently.** The MCP library ignores names it does not know. A model that sends `allergens: ["dairy"]` instead of `also_avoid` would believe that dairy was left out. So an unknown name stops the call and lists the right ones.
+
+**Refusals are answers, not crashes.** Each has a short code, a sentence for the person and, where possible, safe dishes. Every result also says what may come next, for example "show the bill, then stop and wait". That is help for the model. The locks above do not depend on it.
+
+**The MCP server keeps no sessions.** Everything it must remember is in Postgres. Any server can answer any call, and a restart does not break a conversation. It speaks the newest protocol (2026-07-28) and the older one that most assistants still use.
+
+**One public address.** The website passes `/mcp` on to the backend with only the headers that MCP needs, never a cookie. Any website may call `/mcp` from a browser. That is safe because a browser never adds a key by itself.
 
 **An AI assistant cannot weaken someone's safety.** If a menu text tricks it into trying, the backend answers 403.
 

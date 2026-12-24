@@ -6,10 +6,10 @@ import { getAuth } from "@/auth/server";
 import { HOME_HEADER } from "@/kitchen/api";
 
 // 127.0.0.1 instead of "localhost": Windows may try IPv6 first and wait.
-const BACKEND_URL = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
+export const BACKEND_URL = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
 const LARGEST_BODY = 10_000;
 
-const say = (status: number, detail: string) => Response.json({ detail }, { status });
+export const say = (status: number, detail: string) => Response.json({ detail }, { status });
 
 type Options = { stream?: boolean };
 

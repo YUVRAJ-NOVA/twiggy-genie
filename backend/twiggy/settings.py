@@ -17,6 +17,8 @@ class Settings(BaseSettings):
 
     environment: Literal["development", "test", "production"] = "development"
     data_dir: Path = REPO_ROOT / "data"
+    # Where people open the website. Assistants are sent there, for example to finish a profile.
+    web_url: str = "http://localhost:3000"
 
     # SecretStr keeps these out of logs and error messages.
     database_url: SecretStr | None = None

@@ -4,11 +4,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { auth } from "@/auth/client";
 import { getKeys, makeKey, Refused, type Key, type NewKey } from "./api";
+import { ASSISTANTS } from "./assistants";
 import { useQuestion } from "./choices";
+import { Connect } from "./connect";
 import { Part } from "./part";
-import { BigButton, Problem, Sheet } from "./sheet";
+import { Problem } from "./sheet";
 
-const ASSISTANTS = ["Claude", "ChatGPT", "Cursor", "Gemini", "Other"];
 const DAYS = 90;
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
@@ -71,9 +72,9 @@ export function Keys() {
           Could not load your keys. Try again
         </button>
       )}
-      <p className="mt-5 font-display text-lg font-medium text-white/65">New key for</p>
+      <p className="mt-5 font-display text-lg font-medium text-white/65">Connect</p>
       <div className="mt-2 flex flex-wrap gap-2 font-display font-semibold">
-        {ASSISTANTS.map((name) => (
+        {Object.keys(ASSISTANTS).map((name) => (
           <button
             key={name}
             type="button"
@@ -88,28 +89,7 @@ export function Keys() {
       <div className="mt-4">
         <Problem>{problem}</Problem>
       </div>
-      {fresh && <Fresh made={fresh} onClose={() => setFresh(null)} />}
+      {fresh && <Connect made={fresh} onClose={() => setFresh(null)} />}
     </Part>
-  );
-}
-
-function Fresh({ made, onClose }: { made: NewKey; onClose: () => void }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Sheet label={`New key for ${made.name}`} onClose={onClose}>
-      <h2 className="pr-10 font-modak text-4xl leading-none">Copy it now</h2>
-      <p className="mt-3">You can see this key only once. Anyone who has it can order as you.</p>
-      <code className="mt-4 block rounded-2xl bg-[#f1ece2] p-4 font-mono text-base break-all select-all">{made.token}</code>
-      <div className="mt-4">
-        <BigButton
-          onClick={async () => {
-            await navigator.clipboard.writeText(made.token);
-            setCopied(true);
-          }}
-        >
-          {copied ? "Copied ✓" : `Copy the ${made.name} key`}
-        </BigButton>
-      </div>
-    </Sheet>
   );
 }

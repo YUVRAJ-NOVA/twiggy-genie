@@ -192,6 +192,9 @@ class OrderRefusal(BaseModel):
     """With `already_ordered`: the order that this confirmation id has opened."""
 
 
+ORDER_ID = r"^TW[0-9A-Z]{8}$"
+
+
 class NoSuchOrder(Exception):
     pass
 
@@ -769,3 +772,32 @@ async def read_order(engine: AsyncEngine, counter: Counter, person: Person, orde
     if not found:
         raise NoSuchOrder
     return found[0]
+
+
+async def second_questions(
+    engine: AsyncEngine, counter: Counter, person: Person, confirmation_id: str
+) -> tuple[int, list[SecondQuestion]] | None:
+    """What must be asked again before this bill can be ordered, and the exact amount.
+
+    For a place that can ask the person directly, without an AI in between. It counts as asked.
+    None if there is nothing to ask, or if the order would be refused anyway.
+    """
+    async with user_scope(engine, person.id) as session:
+        customer, cart = await look_at_cart(session, counter, person)
+        questions = _second_questions(cart, counter.policies)
+        if customer is None or not questions:
+            return None
+        asked = await session.execute(
+            update(ConfirmationRow)
+            .where(
+                ConfirmationRow.user_id == person.id,
+                ConfirmationRow.hash == _hash(confirmation_id),
+                ConfirmationRow.made_by == person.name,
+                ConfirmationRow.fingerprint == _fingerprint(customer, cart),
+                ConfirmationRow.used_at.is_(None),
+                ConfirmationRow.expires_at > func.now(),
+            )
+            .values(asked_at=func.now())
+            .returning(ConfirmationRow.id)
+        )
+        return (cart.total, questions) if asked.first() else None

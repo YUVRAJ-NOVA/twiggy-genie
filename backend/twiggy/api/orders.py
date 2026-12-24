@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from twiggy.api.deps import Engine, OpenCounter, SomePerson, rings
 from twiggy.orders import (
+    ORDER_ID,
     Bill,
     NoSuchOrder,
     Order,
@@ -46,7 +47,7 @@ class GoingOn(BaseModel):
     start_now: bool = False
 
 
-OrderId = Annotated[str, Path(pattern="^TW[0-9A-Z]{8}$")]
+OrderId = Annotated[str, Path(pattern=ORDER_ID)]
 
 
 class SaysNo(APIRoute):

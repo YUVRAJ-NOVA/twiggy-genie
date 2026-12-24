@@ -2,7 +2,7 @@
 
 Order food in your own words, from Genie's web chat or any AI assistant that supports MCP. Every dish is checked against the user's diet and allergies in code, not just in the prompt.
 
-**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, search that understands typos, Hindi words and "no peanuts", accounts, keys for AI assistants, a cart that checks every dish again, orders that need a confirmation id, holding, changing and cancelling an order with the money worked out, live tracking, and the interactive home page. The MCP server and chat come next.
+**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, search that understands typos, Hindi words and "no peanuts", accounts, keys for AI assistants, a cart that checks every dish again, orders that need a confirmation id, holding, changing and cancelling an order with the money worked out, live tracking, the MCP server with its 8 tools, and the interactive home page. The chat comes next.
 
 ## Run it
 
@@ -22,6 +22,7 @@ pnpm dev             # starts the backend and the website
 | Open | What you see |
 | --- | --- |
 | http://localhost:3000 | Website |
+| http://localhost:3000/mcp | MCP server, for AI assistants with a key |
 | http://127.0.0.1:8000/docs | Backend API, with a try-it-out page |
 
 Press `Ctrl + C` to stop both.
@@ -39,18 +40,48 @@ To teach it a new word, add a line to `backend/twiggy/words.toml`.
 ## Get a test token
 
 ```bash
-curl -X POST http://127.0.0.1:8000/api/eval/token -H "Content-Type: application/json" \
+curl -X POST http://localhost:3000/api/eval/token -H "Content-Type: application/json" \
   -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
 ```
 
 In PowerShell:
 
 ```powershell
-Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/eval/token -ContentType "application/json" `
+Invoke-RestMethod -Method Post http://localhost:3000/api/eval/token -ContentType "application/json" `
   -Body '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
 ```
 
-Every call creates a new user with that profile and returns `{"token": "twg_..."}`. Send it as `Authorization: Bearer <token>`. It works for 30 days. People get their own keys on the website: sign in, open the account page, choose an assistant.
+Every call creates a new user with that profile and returns `{"token": "twg_..."}`. It works for 30 days as the bearer token of the MCP server and of the API.
+
+## Connect an AI assistant
+
+The MCP server is at `/mcp` (Streamable HTTP). It needs the header `Authorization: Bearer <token>`.
+
+**With your own account:** sign in, open the account page and choose Claude, Claude Code, Cursor, VS Code or Gemini CLI. You get everything ready to paste, or one button that sets it up. The page tells you when the assistant has arrived.
+
+**With a test token,** for example in the MCP Inspector:
+
+```bash
+npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
+  --header "Authorization: Bearer <token>" --method tools/list
+```
+
+Without `--cli ... --method tools/list` it opens in the browser. Choose Streamable HTTP there and enter the address and the header.
+
+| Tool | What it does |
+| --- | --- |
+| `search_restaurants` | Finds dishes this person can eat. If there are none, it says why and offers the nearest ones |
+| `get_menu` | One restaurant: what is possible, and what is blocked and why |
+| `add_to_cart` | Adds, swaps or removes a dish, or changes how many. Can also change an order that was just placed |
+| `view_cart` | The cart, with every dish checked again |
+| `preview_order` | The bill and a `confirmation_id`. Orders nothing |
+| `place_order` | Orders exactly that bill. Needs a valid, unused `confirmation_id` |
+| `track_order` | Status, minutes left, and whether it can still change |
+| `cancel_order` | Cancels and gives the money back, until the cooking starts |
+
+A refusal is a normal answer with `isError: true` and a code the assistant can act on, such as `ALLERGEN`, `OTHER_RESTAURANT` or `HIGH_VALUE_CONFIRMATION_REQUIRED`.
+
+Claude Desktop on your computer can use `localhost`. Websites such as claude.ai cannot; they need a public address.
 
 ## Try the cart
 
@@ -102,6 +133,7 @@ Database tests create a temporary schema and delete it afterwards, so your data 
 | Folder | What it holds |
 | --- | --- |
 | `backend/twiggy` | FastAPI backend |
+| `backend/twiggy/assistant.py` | The MCP server and its 8 tools |
 | `backend/migrations` | Every change to the database tables, in order |
 | `backend/tests` | Backend tests |
 | `web/src/kitchen` | Home page: the thali, heat slider, dock, ticket, search and food counter |

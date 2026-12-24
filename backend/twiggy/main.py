@@ -6,9 +6,13 @@ from fastapi.responses import JSONResponse
 from limits.aio.storage import MemoryStorage
 from limits.aio.strategies import MovingWindowRateLimiter
 from sqlalchemy.exc import DBAPIError
+from starlette.middleware.cors import CORSMiddleware
+from starlette.routing import Route
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from twiggy.accounts import DoorKeeper
 from twiggy.api import cart, eval, explore, live, me, orders, search, status
+from twiggy.assistant import Services, build_mcp, mcp_app
 from twiggy.db import PersonGone, create_engine
 from twiggy.kitchen import Kitchen
 from twiggy.live import Bell
@@ -24,10 +28,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.bell = Bell()
     app.state.limiter = MovingWindowRateLimiter(MemoryStorage())
     app.state.kitchen = Kitchen(engine)
+    services = Services(
+        engine, app.state.keeper, app.state.kitchen, app.state.bell, app.state.limiter
+    )
+    mcp = build_mcp(services, get_settings().web_url)
+    app.state.mcp = mcp_app(mcp)
     try:
         # Load the menu now: a missing or damaged database stops the server from starting.
         await app.state.kitchen.open()
-        yield
+        async with mcp.session_manager.run():
+            yield
     finally:
         await app.state.kitchen.close()
         await engine.dispose()
@@ -48,6 +58,25 @@ app.include_router(cart.router)
 app.include_router(orders.router)
 app.include_router(live.router)
 app.include_router(eval.router)
+
+
+class McpEndpoint:
+    """Hands /mcp to the MCP library, with or without a slash at the end."""
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        inner: ASGIApp = scope["app"].state.mcp
+        await inner({**scope, "path": "/mcp", "raw_path": b"/mcp", "root_path": ""}, receive, send)
+
+
+# Everyone may call this from a browser, because a browser never adds the key by itself.
+mcp_endpoint = CORSMiddleware(
+    McpEndpoint(),
+    allow_origins=["*"],
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["*"],
+    expose_headers=["Mcp-Session-Id", "WWW-Authenticate"],
+)
+app.router.routes += [Route("/mcp", mcp_endpoint), Route("/mcp/", mcp_endpoint)]
 
 
 @app.exception_handler(PersonGone)

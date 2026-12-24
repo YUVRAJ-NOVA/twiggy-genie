@@ -126,6 +126,9 @@ class Refused(Exception):
         self.refusal = refusal
 
 
+DISH_ID = r"^D[0-9]{4}$"
+
+
 class NoSuchDish(Exception):
     pass
 
