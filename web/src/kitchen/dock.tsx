@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { useId } from "react";
 import { useChoices } from "@/account/choices";
 import { DabbaBar } from "@/cart/bar";
+import { GenieBar } from "@/genie/bar";
 import { OrderBar } from "@/order/bar";
 import { ALLERGEN_LABEL, ALLERGENS, DIET_LABEL, DIETS } from "./api";
 import { AllergenIcon, DietMark } from "./icons";
@@ -94,9 +95,10 @@ export function AllergenPicker() {
 export function Dock() {
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center justify-center gap-2 p-2 *:pointer-events-auto sm:bottom-3 xl:flex-row-reverse xl:items-stretch">
-      <div className="flex w-full max-w-md justify-center gap-2 empty:hidden xl:w-auto xl:max-w-none">
+      <div className="flex w-full max-w-md justify-center gap-2 xl:w-auto xl:max-w-none">
         <OrderBar />
         <DabbaBar />
+        <GenieBar />
       </div>
       <div className="flex w-full max-w-md flex-col gap-1 rounded-3xl bg-white p-1.5 text-coal shadow-[0_6px_24px_#0004] sm:w-auto sm:max-w-none sm:flex-row sm:gap-3 sm:px-3">
         <DietPicker />

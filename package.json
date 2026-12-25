@@ -10,8 +10,10 @@
     "db:setup": "uv run --directory backend python -m twiggy.setup_db",
     "data:check": "uv run --directory backend python -m twiggy.dataset",
     "check": "pnpm check:api && pnpm check:web",
-    "check:api": "uv run --directory backend ruff check . && uv run --directory backend ruff format --check . && uv run --directory backend mypy twiggy && uv run --directory backend pytest",
+    "check:api": "uv run --directory backend ruff check . && uv run --directory backend ruff format --check . && uv run --directory backend mypy twiggy scripts evals && uv run --directory backend pytest",
     "check:web": "pnpm --filter web lint && pnpm --filter web typecheck && pnpm --filter web build",
+    "evals": "uv run --directory backend python -m evals.run",
+    "try:genie": "uv run --directory backend python -m scripts.try_genie",
     "check:live": "uv run --directory backend python scripts/check_live.py",
     "check:neon": "uv run --directory backend pytest --neon tests/test_database.py tests/test_locks.py"
   },

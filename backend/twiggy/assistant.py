@@ -347,8 +347,8 @@ def build_mcp(services: Services, website: str) -> MCPServer:
             Field(
                 max_length=LONGEST_TEXT,
                 description="Free text: a food, a cuisine or a restaurant name, for example "
-                '"paneer biryani". Typos and Hindi words are fine. Leave empty for the best '
-                "dishes nearby.",
+                '"paneer biryani", or a wish such as "light" or "cheap and tasty". Typos and Hindi '
+                "words are fine. Leave empty for the best dishes nearby.",
             ),
         ] = "",
         cuisine: Annotated[
@@ -374,7 +374,7 @@ def build_mcp(services: Services, website: str) -> MCPServer:
             list[Allergen] | None,
             Field(description="Allergens to leave out on top of the saved ones"),
         ] = None,
-        sort: Annotated[Sort, Field(description="best, cheapest or fastest")] = Sort.BEST,
+        sort: Annotated[Sort, Field(description="The order of the results")] = Sort.BEST,
         limit: Annotated[int, Field(ge=1, le=20, description="How many restaurants")] = 5,
     ) -> SearchView:
         """Find dishes that this person can eat, from open restaurants in their city.

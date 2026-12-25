@@ -25,12 +25,25 @@ const FEW = 4;
 
 /** So a person can notice when someone else, or an assistant, did something. */
 export function History() {
-  const id = auth.useSession().data?.user.id;
-  const { data } = useQuery({ queryKey: ["history", id], enabled: !!id, queryFn: getHistory });
-  const [all, setAll] = useState(false);
+  const { data } = useHistory();
   if (!data?.length) return null;
   return (
     <Part title="What changed">
+      <ChangeList />
+    </Part>
+  );
+}
+
+function useHistory() {
+  const id = auth.useSession().data?.user.id;
+  return useQuery({ queryKey: ["history", id], enabled: !!id, queryFn: getHistory });
+}
+
+export function ChangeList() {
+  const { data = [] } = useHistory();
+  const [all, setAll] = useState(false);
+  return (
+    <>
       <ul className="divide-y divide-white/12">
         {(all ? data : data.slice(0, FEW)).map((e: Event) => (
           <li key={e.at + e.kind + e.what} className="flex items-baseline justify-between gap-4 py-2.5">
@@ -49,7 +62,7 @@ export function History() {
           Show all
         </button>
       )}
-    </Part>
+    </>
   );
 }
 

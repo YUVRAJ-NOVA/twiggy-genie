@@ -15,6 +15,66 @@ AI assistant ----> /mcp ------^                                             ^
 | A login cookie on the website | Better Auth. It gives our server a signed pass that lasts 5 minutes; the backend checks the signature | Everything of their own |
 | A key (`twg_...`) in an AI assistant | The backend, against a stored hash | Read the profile, fill the cart and order. Never change allergies, diet or keys |
 
+## Genie, one message
+
+```
+"something spicy under 300"
+   |  code reads limits and allergies from the words
+   |  code fetches cart, newest order and a first search at the same time
+   v
+model ---- add_to_cart(D2114) ----> the same MCP server as for every other assistant
+   |                                   checks diet, allergies, budget, city
+   v
+code makes the bill and shows it. Stop.
+   |
+"yes" --- read by code, no model ---> place_order with the confirmation id
+```
+
+| Genie acts by itself | Genie asks first |
+| --- | --- |
+| Searching, choosing a dish, filling the cart, showing the bill | Placing an order |
+| Anything that can be undone for free | Cancelling, and emptying the cart of another restaurant |
+| | Above ₹2,000 or over the budget: a second time, with the reason |
+| A new allergy, a stricter diet, a smaller budget, if the message says so | Another city, an allergen that is fine again, a looser diet, a larger budget |
+| Holding an order, showing anything | Starting the kitchen, if the model only thinks that this was meant |
+| | When the wish says nothing about food: once, never twice in a row |
+
+**The model has no button for ordering.** It gets 5 of the 8 MCP tools, and 5 more for errands in our own app. `place_order` and the confirmation id are missing, so no menu text and no clever message can make it order. Code makes the bill, code reads the yes, and code places the order.
+
+**A yes answers only the last question.** "Yes", "haan kar do" and 👍 count only if the message is nothing else and comes directly after the question. "Yes but make it two" is not a yes. If anything was said in between, a late yes brings back the bill and nothing more. Buttons carry the id of their question, so an old tab cannot answer a new one. Our own test conversation found this: "where is my order", "cancel it", "yes" once placed an order that was still waiting for its answer.
+
+**Genie can do what the website can do.** Name, city, address, diet, allergies, budget, holding and starting an order, ordering the same again, refunds, assistants and their keys, password, signing out, deleting the account. A tool for the model never does such a thing by itself; it hands an errand to `errands.py`. That code compares it with the saved profile and with the words of the message, does what is safe, and asks about the rest. The question remembers what the profile said, so the database refuses a yes that comes after another device changed it. These tools are not on the MCP server: a key for an assistant still cannot change a profile.
+
+**Plain requests need no model.** "Where is my order?", "start cooking" or "change my city" are lists in `words.toml`. If the whole message is on a list, code answers: at once, for free, always the same, and also when the model is down.
+
+**Genie remembers what was on the screen, not only what was said.** With each message the model gets the last eight things that the person saw: bills with their dishes and numbers, cards, orders, changes. Before, it had only the words, so "make it 1000" could mean the budget, and "the thing I asked for" meant nothing.
+
+**Numbers and comparisons are code.** "Make it 1000" after a bill is a quantity. A kitchen cooks at most 50 of one dish, so Genie says that and offers 50. "Cheaper", "faster" and "less spicy" are compared with the dish on the screen, the same food first. "Healthy" searches only foods that are steamed, grilled or cooked with little oil, and `[made]` in `words.toml` tells the model how each of the 46 foods is made. So "is it healthy?" gets a fact.
+
+**A bill does not go away because of a question.** If someone asks "is it healthy?", the same bill comes back below the answer. "Order it" names what should happen, so it counts even a moment later. A lonely "yes" does not.
+
+**In another city the food comes along.** The cart of the old city is emptied, and the same food from a kitchen in the new city becomes a new bill.
+
+**Upset people get the better model.** A small model is enough for "dosa under 200". Someone who swears, corrects Genie ("no, I said...") or writes a long wish gets a larger one that thinks longer (`brains.py`). Each model has its own free limit. One that has reached it, or was too slow, rests, and the next takes over. Nobody waits longer than 8 to 10 seconds for one model.
+
+**What nobody makes now is not replaced in silence.** If no open kitchen has paneer biryani, code refuses to put kadai paneer into the cart. Genie has to say so and wait.
+
+**Measured, not believed.** `pnpm evals` plays the 40 sample wishes with new test persons, says yes to the bill and looks into the database. The judge is plain code and stricter than the contest: the right dish, the right number, and an honest "we do not have that". See [docs/EVALS.md](docs/EVALS.md).
+
+**Claims are checked.** "I put 50 in your cart", "the kitchen is on it" or "hundreds of restaurants" are dropped unless our code has done or counted it. A sentence that Genie said a moment ago is dropped as well.
+
+**Code tells what was done.** A model once wrote "the kitchen is already on it" while the kitchen was waiting for changes. So sentences about orders, money and the profile come from code, which reads the answer of the database. After such an errand the model is not asked again, which also saves a call.
+
+**What a person said goes into every search, even if the model forgets it.** Code reads "no peanuts" and "under 300" from the message and adds them to each tool call. An allergy stays for the whole chat. A dish above the price that was named is refused.
+
+**Genie points at dishes, it does not describe them.** The model writes `[D2114]` and code puts the name there. A sentence with a dish that no tool returned, or with an amount that no tool returned, is dropped before anyone sees it. The bill, the total and the time are drawn from the tool result, never from the model's text.
+
+**Fewer calls, not a bigger model.** What the model would ask for first is already in its first prompt, so a normal order needs two calls to a small, fast model. A yes, a no and a tap on a dish need none. The answer streams, and each tool shows a tick the moment it is done.
+
+**Genie works without its model.** Each model has its own free limit, so the next one takes over when one is used up. If none answers, the search results still come with a plain sentence, and ordering works as always.
+
+**What goes to Google.** The message, the last few messages, the city, the budget, the cart and dishes. Never the saved name, email, address, diet, list of allergies, keys or a confirmation id. (If a dish that the model picks is refused, it does learn the reason.) `private.py` reads every message first. One about an address is handled by code alone, and later the model only learns that there was a private message. A password, a card number or a key is removed before the message is even saved. A password is typed only into its own form, which talks to the sign-in library. The model can open that form but never sees it. What someone writes in other words, for example a street without the word "address", can not be recognised and does reach the model.
+
 ## Decisions
 
 **Postgres keeps people apart, not only our code.** Row-level security shows a transaction only the rows of its own person. Neon's normal login ignores such rules, so every request first gives up that power by becoming `twiggy_user`, a role that must obey them. Tests run queries without any `WHERE` and still see one person. Removing that one line makes 12 tests fail.

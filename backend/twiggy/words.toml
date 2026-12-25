@@ -8,7 +8,9 @@ ignore = [
   "that", "which", "is", "are", "can", "you", "show", "find", "have", "eat", "hungry", "bhook", "lagi", "hu",
   "hoon", "batao", "dikhao", "milega", "kya", "accha", "achha", "acha", "yaar", "arrives", "arrive", "delivered",
   "deliver",
-  "lunch", "more", "mangwa", "mangwao", "me", "mein", "mujhe", "my", "near", "nice", "of", "on", "or", "order",
+  "lunch", "more", "else", "other", "different", "suggest", "recommend", "suggestion", "really", "very", "super", "most",
+  "u", "ur", "r", "na", "plz", "pls", "im", "bro", "it", "this", "what", "how", "would", "should", "could", "about", "so",
+  "ok", "now", "today", "tonight", "tell", "need", "got", "low", "high", "option", "options", "item", "items", "thing", "things", "mangwa", "mangwao", "me", "mein", "mujhe", "my", "near", "nice", "of", "on", "or", "order",
   "please", "se", "some", "something", "the", "to", "wala", "want", "with", "ya",
 ]
 
@@ -16,11 +18,11 @@ ignore = [
 not_sold = ["beer", "bele", "bath", "fries"]
 
 # "no peanuts", "bina anda"
-not_before = ["no", "not", "without", "dont", "avoid", "bina", "less", "kam"]
+not_before = ["no", "not", "without", "dont", "cant", "cannot", "avoid", "bina", "less", "kam"]
 # These carry it on: "no dairy, soy or egg"
 and_also = [",", "and", "aur", "or", "ya", "nor"]
 # "peanut free", "teekha nahi", "soy allergy"
-not_after = ["free", "nahi", "nahin", "nhi", "nai", "mat", "allergy"]
+not_after = ["free", "nahi", "nahin", "nhi", "nai", "mat", "allergy", "allergic"]
 
 # "under 300", "300 ke andar", "in 30 min"
 at_most_before = ["under", "below", "within", "less than", "max", "maximum", "upto", "up to", "not more than"]
@@ -29,9 +31,114 @@ rupees = ["₹", "rs", "rs.", "inr", "rupees", "rupee", "rupaye", "rupay", "rupy
 minutes = ["min", "mins", "minute", "minutes", "minat"]
 
 spicy = ["spicy", "teekha", "teekhi", "tikha", "tikhi", "hot"]
-cheap = ["cheap", "cheapest", "sasta", "saste", "sasti", "budget"]
-fast = ["fast", "fastest", "quick", "jaldi", "turant"]
-mild = ["mild", "phika", "pheeka"]
+cheap = ["cheap", "cheaper", "cheapest", "sasta", "saste", "sasti", "budget", "affordable", "lowest"]
+fast = ["fast", "faster", "fastest", "quick", "quicker", "quickest", "jaldi", "turant", "soonest", "asap"]
+mild = ["mild", "milder", "phika", "pheeka"]
+# These put the most extreme dish first.
+spiciest = ["spiciest", "hottest", "teekhiest"]
+tasty = [
+  "tasty", "tastier", "tastiest", "delicious", "yummy", "yum", "rated", "popular", "famous", "swadisht", "mazedaar",
+  "mazedar",
+]
+# Only the foods in light_foods. "No guilt" and "less oily" mean the same.
+light = ["light", "lighter", "healthy", "healthier", "nutritious", "fit", "halka", "calorie", "calories"]
+heavy = ["guilt", "oily", "oil", "greasy", "heavy", "fat", "junk", "unhealthy"]
+light_foods = [
+  "idli-sambar", "rava-upma", "millet-khichdi", "quinoa-salad", "sprouts-chaat", "paneer-tikka-salad", "grilled-chicken-bowl",
+  "lemon-rice",
+]
+
+# A clear yes or no to a question on the screen. Only code reads this, never the AI. A message counts
+# only if every single word is listed here, so "yes, but make it two" is not a yes.
+yes = [
+  "yes", "y", "yep", "yeah", "yup", "ya", "ok", "okay", "sure", "confirm", "confirmed", "haan", "han", "haa", "ha",
+  "haanji", "hanji", "ji", "theek", "thik", "pakka", "done", "chalega", "bilkul", "order", "place", "mangwa",
+  "mangwao", "mangao", "karo", "kardo", "krdo", "👍", "✅", "👌",
+]
+no = [
+  "no", "n", "nope", "nahi", "nahin", "nhi", "nai", "mat", "dont", "stop", "wait", "ruko", "rehne", "leave", "chhodo",
+  "👎", "❌",
+]
+yes_together = ["do it", "go ahead", "kar do", "kar de", "de do"]
+cancel = ["cancel", "radd", "hatao", "hata"]
+around_an_answer = [
+  "a", "it", "the", "this", "that", "please", "pls", "kar", "de", "dedo", "hai", "bhai", "yaar", "now", "for", "me",
+  "good", "great", "perfect", "thanks", "sounds", "looks", "right", "correct", "fine", "sir", "genie", "want", "i",
+  "chahiye", "abhi", "🙏", "🙂", "😊",
+]
+
+# Such a message never reaches the AI. See private.py.
+passwords = ["password", "passwords", "passcode", "pwd", "otp", "cvv", "paasword"]
+# After "Where shall I bring it?" a message is an address only if it sounds like a place.
+place_words = [
+  "flat", "house", "ghar", "room", "road", "rd", "street", "st", "lane", "gali", "nagar", "near", "behind", "opposite", "next",
+  "block", "floor", "sector", "phase", "villa", "apartment", "apartments", "colony", "tower", "towers", "marg", "chowk", "plot",
+  "building", "society", "hostel", "office", "layout", "enclave", "vihar", "puram", "pur", "park", "residency", "heights", "main", "cross",
+  "station", "market", "mall", "temple", "mandir", "school", "college", "hospital", "paas", "peeche", "saamne", "pincode",
+]
+not_a_place = [
+  "limit", "budget", "rupees", "rs", "allergic", "allergy", "diet", "order", "cancel", "name", "city", "password", "make", "want",
+  "show", "track", "why", "how", "what", "who", "when", "cheaper", "under",
+]
+around_a_password = ["forgot", "forgotten", "reset", "bhool", "gaya", "gayi", "where", "how", "kaise", "should"]
+addresses = ["address", "addresses", "adress", "addres", "adres", "pata"]
+# "My address is ...", "address ko ... karo"
+address_is = ["is", "to", "as", "ko", "hai", "from", "now"]
+around_an_address = [
+  "my", "mera", "meri", "ka", "new", "naya", "change", "update", "set", "make", "save", "badlo", "badal", "kar", "karo",
+  "do", "please", "the", "delivery", "home", "ghar", "this", "it", "deliver", "bring", "send", "at", "in", "on", "will", "be",
+  "can", "you", "u", "want", "i", "hai", "aur", "and", "for", "of",
+]
+not_an_address = [
+  "wrong", "galat", "old", "purana", "correct", "right", "sahi", "saved", "what", "which", "kya", "kaunsa", "where",
+  "show", "dikhao", "batao", "tell", "why", "how", "delete", "remove", "forget", "order", "food", "khana",
+]
+
+# Left out when a message is compared with [commands]. "I" and "you" stay: "who am i" is not "who are you".
+around_a_command = [
+  "please", "pls", "plz", "the", "a", "an", "it", "this", "now", "abhi", "just", "current", "currently", "by", "way",
+  "bhai", "yaar", "bro", "sir", "genie", "hey", "hi", "hello", "ok", "okay", "so", "then", "and", "na", "here", "is",
+]
+# Only at the start of a message.
+before_a_command = [
+  "can you", "could you", "will you", "would you", "i want to", "i want you to", "i would like to", "i would like", "want to",
+  "i need to", "tell me", "yeah", "yes", "no", "wait", "actually",
+]
+same_word = { u = "you", ur = "your", r = "are", im = "i am", wanna = "want to", gimme = "give me", restraunts = "restaurants", restraunt = "restaurants", restaurant = "restaurants", resturants = "restaurants", bengalore = "bengaluru" }
+
+# "Make it 1000". The words around the number say that it is about the dish in the cart.
+around_a_quantity = [
+  "make", "i", "said", "told", "you", "asked", "want", "need", "only", "sirf", "bas", "order", "it", "to", "for", "kar", "karo", "do",
+  "de", "chahiye", "please", "pls", "no", "na", "already", "pieces", "piece", "plates", "plate", "portions", "portion", "pcs", "nos",
+  "of", "them", "that", "this", "these", "quantity", "total", "in", "a", "the", "yes", "yeah", "ok", "but", "now", "then", "not", "me", "give",
+]
+numbers = { one = 1, two = 2, three = 3, four = 4, five = 5, six = 6, seven = 7, eight = 8, nine = 9, ten = 10, twelve = 12, twenty = 20, fifty = 50, hundred = 100, thousand = 1000, ek = 1, teen = 3, char = 4, chaar = 4, paanch = 5, panch = 5, das = 10, pachas = 50 }
+# With one of these a second variant of the same dish is meant to come on top.
+as_well = ["also", "bhi", "aur", "and", "plus", "extra", "another", "more", "add", "with", "saath"]
+
+# These send a message to the larger model. See brains.py.
+upset = [
+  "fuck", "fucker", "fucking", "wtf", "shit", "bullshit", "bastard", "idiot", "stupid", "dumb", "useless", "bakwas", "bekar", "bekaar",
+  "pagal", "gadha", "chutiya", "bc", "mc", "damn", "hate", "worst", "pathetic", "rude", "angry", "irritating", "annoying", "annoyed",
+  "pissing", "pissed", "frustrating", "frustrated", "maniac", "manniacle", "complaint", "cheat", "fraud", "why",
+]
+correcting = [
+  "i said", "i asked", "i told", "i am asking", "i was asking", "i meant", "not what i", "no i", "that is not", "not this", "not that",
+  "wrong", "galat", "maine bola", "maine kaha", "ye nahi", "yeh nahi", "you were", "u were", "again and again",
+]
+
+# Genie may say these only if our code has just done it. Checked in every sentence that is not a question.
+[claims]
+cart = [
+  '\b(?:i|we|i.ve|i have|we have)\s+(?:just\s+|now\s+|already\s+)?(?:put|added|swapped|replaced|removed|maxed|set|updated|changed)\b',
+  '\b(?:is|are) (?:now |already )?in your cart\b', '\b(?:daal|dal|add|laga|nikaal) (?:diya|di|diye)\b',
+]
+done = [
+  '\b(?:i|we|i.ve|i have|we have)\s+(?:just\s+|now\s+|already\s+)?(?:placed|ordered|booked|cancelled|canceled|refunded|saved|sent|told|started)\b',
+  '\b(?:order|food|kitchen|it|dish|dinner|lunch) (?:is|has been|was) (?:now |already |just )?(?:placed|ordered|cancelled|being cooked|cooking|on it|on its way|on the way)\b',
+  '\b(?:order|cancel|book|save) (?:kar|ho) (?:diya|di|gaya|gayi)\b',
+]
+
 
 # These can only make a search stricter than the person's own diet, never looser.
 [diets]
@@ -49,6 +156,83 @@ eggeterian = "eggetarian"
 ovovegetarian = "eggetarian"
 nonvegetarian = "nonveg"
 
+# Whole messages that code carries out by itself, at once and without the AI. Small words such as
+# "please" and "my" do not matter. Nothing here spends money: ordering always needs the bill and a yes.
+[commands]
+start_cooking = [
+  "start cooking", "start the cooking", "start cooking my order", "start my order", "cook it", "start preparing",
+  "start making it", "tell the kitchen to start", "banana shuru karo", "khana banana shuru karo", "cooking shuru karo",
+  "shuru karo", "jaldi banao",
+]
+hold = [
+  "change my order", "edit my order", "modify my order", "hold my order", "hold it", "pause my order", "order badlo",
+  "order badalna hai", "order roko",
+]
+go_on = [
+  "keep it as it was", "keep my order", "keep my order as it was", "keep my order as it is", "let it go on",
+  "continue my order", "resume my order",
+]
+track = [
+  "where is my order", "where is my food", "track my order", "track", "order status", "status of my order", "status",
+  "what is the status of my order", "how long will it take", "order kahan hai", "mera order kahan hai",
+  "khana kahan hai", "kab aayega", "when will it arrive", "when will my order arrive", "how much time",
+]
+cancel_order = ["cancel my order", "cancel the order", "order cancel karo", "order cancel kar do", "cancel"]
+again = [
+  "order the same again", "same again", "same order again", "repeat my last order", "repeat my order", "repeat last order",
+  "order again", "my usual", "the usual", "same as last time", "wahi phir se", "phir se wahi",
+]
+empty_cart = ["empty my cart", "clear my cart", "remove everything", "empty the dabba", "cart khali karo", "sab hatao"]
+checkout = [
+  "checkout", "check out", "show my cart", "show the bill", "show my bill", "bill", "my cart", "what is in my cart", "cart",
+  "cart dikhao", "bill dikhao",
+]
+order_now = [
+  "place my order", "place order", "place it", "order", "order it", "order it for me", "go on order", "go ahead and order",
+  "confirm my order", "confirm order", "order kar do", "order karo", "order kardo", "buy it", "complete my order", "order my order",
+]
+orders = [
+  "my orders", "show my orders", "order history", "past orders", "old orders", "previous orders", "last orders",
+  "my orders and refunds", "purane order", "what did i order", "refund", "my refund", "where is my refund", "where is my money", "payments",
+]
+me = [
+  "my profile", "show my profile", "profile", "my account", "account", "my details", "about me", "who am i", "settings",
+  "what do you know about me", "my settings", "my email", "what is my email",
+]
+city = ["change my city", "my city", "what is my city", "what is my current city", "which city am i in", "city badlo", "where am i"]
+name = ["change my name", "what is my name", "my name", "naam badlo"]
+diet = ["change my diet", "my diet", "what is my diet", "diet badlo"]
+allergies = ["change my allergies", "my allergies", "what are my allergies", "what am i allergic to", "allergies", "allergy"]
+budget = ["change my budget", "my budget", "what is my budget", "budget badlo", "set a budget"]
+assistants = ["my keys", "show my keys", "connected apps", "connect an assistant", "connect claude", "which apps can order"]
+changes = ["what changed", "what changed in my account", "account history", "recent changes", "who changed my profile"]
+sign_out = ["sign out", "log out", "logout", "signout", "sign me out", "log me out"]
+delete_account = ["delete my account", "delete account", "close my account", "remove my account"]
+about_genie = [
+  "who are you", "what are you", "what is your name", "your name", "tum kaun ho", "aap kaun ho", "kaun ho tum", "are you a bot",
+  "are you human", "are you real", "are you an ai", "are you ai", "introduce yourself",
+]
+restaurants = [
+  "how many restaurants", "how many restaurants are there", "how many restaurants do you have", "how many restaurants we have",
+  "show me the restaurants", "show restaurants", "restaurants", "all restaurants", "list restaurants", "list the restaurants",
+  "which restaurants are open", "name the restaurants", "which restaurants do you have", "how many restaurants are open",
+]
+discount = [
+  "discount", "give me a discount", "give me some discount", "give me some discount first", "any discount", "any offers", "offers",
+  "coupon", "do you have a coupon", "any coupon", "promo code", "is there any discount", "discount milega", "kuch discount do",
+]
+thanks = ["thanks", "thank you", "thank you so much", "thanks a lot", "shukriya", "dhanyavaad", "thank you very much"]
+cheaper = ["cheaper", "something cheaper", "show me something cheaper", "cheaper one", "kuch sasta", "sasta wala", "anything cheaper"]
+faster = ["faster", "something faster", "show me something faster", "faster one", "anything faster", "jaldi wala"]
+milder = ["less spicy", "something less spicy", "milder", "something milder", "kam teekha", "kam mirchi"]
+something_else = [
+  "something else", "show me something else", "anything else", "kuch aur", "kuch aur dikhao", "show more", "show me more",
+  "more options", "other options", "other dishes", "different", "something different", "not these", "i do not like these",
+]
+help = [
+  "how can you help me", "help", "help me", "what can you do", "what can i do", "what can i do here", "kya kar sakte ho", "kya kya kar sakte ho", "madad",
+]
+
 [city_names]
 bangalore = "Bengaluru"
 bombay = "Mumbai"
@@ -59,13 +243,24 @@ poona = "Pune"
 # When someone does not want one of these, it is treated as an allergy for that search.
 [allergens]
 dairy = ["dairy"]
+dahi = ["dairy"]
+curd = ["dairy"]
+ghee = ["dairy"]
+butter = ["dairy"]
+makhan = ["dairy"]
+cheese = ["dairy"]
+lactose = ["dairy"]
 milk = ["dairy"]
 doodh = ["dairy"]
 egg = ["egg"]
 eggs = ["egg"]
+anda = ["egg"]
+ande = ["egg"]
 gluten = ["gluten"]
 wheat = ["gluten"]
 gehu = ["gluten"]
+maida = ["gluten"]
+atta = ["gluten"]
 peanut = ["peanut"]
 peanuts = ["peanut"]
 moongfali = ["peanut"]
@@ -78,9 +273,60 @@ badam = ["tree_nut"]
 almond = ["tree_nut"]
 soy = ["soy"]
 soya = ["soy"]
+tofu = ["soy"]
 shellfish = ["shellfish"]
 prawn = ["shellfish"]
 crab = ["shellfish"]
+seafood = ["shellfish"]
+
+# How each food is made, so that Genie can answer "is it healthy?" with a fact instead of a guess.
+[made]
+aloo-paratha = "wheat flatbread filled with potato, fried on a pan with ghee or oil"
+bhel-puri = "puffed rice with raw onion, chutney and crisp sev"
+butter-chicken = "chicken in a rich butter, cream and tomato gravy"
+chettinad-chicken = "chicken curry with roasted pepper and coconut"
+chicken-kathi-roll = "grilled chicken in a pan-fried flatbread"
+chilli-paneer = "fried cheese cubes in a chilli and soy sauce"
+chocolate-brownie = "baked chocolate cake, sweet and rich"
+chole-bhature = "chickpea curry with deep-fried bread, heavy"
+crab-masala = "crab in a spicy masala gravy"
+dabeli = "bun with sweet and spicy potato, toasted in butter"
+dal-makhani = "black lentils cooked slowly with butter and cream"
+egg-biryani = "spiced rice with eggs"
+egg-fried-rice = "rice fried in a wok with egg"
+fish-fry = "fish fried in a spicy coating"
+fruit-custard = "a sweet dessert: fruit in thick sweetened milk"
+grilled-chicken-bowl = "grilled chicken with vegetables, little oil, much protein"
+gulab-jamun = "fried milk balls in sugar syrup, very sweet"
+hyderabadi-chicken-biryani = "spiced rice layered with chicken"
+idli-sambar = "steamed rice cakes with lentil and vegetable soup, no frying"
+jeera-rice = "plain rice with cumin"
+kadai-paneer = "cheese cubes and peppers in a spicy tomato gravy"
+kung-pao-chicken = "chicken stir-fried with chilli and nuts"
+lemon-rice = "rice with lemon and spices, little oil"
+masala-dosa = "thin rice and lentil crepe filled with potato, made on a pan with a little oil"
+medu-vada = "deep-fried lentil doughnuts"
+millet-khichdi = "millet and lentils cooked soft, little oil"
+mutton-biryani = "spiced rice layered with mutton"
+mysore-masala-dosa = "dosa with red chilli chutney and potato, a little oil"
+paneer-biryani = "spiced rice with cheese cubes"
+paneer-butter-masala = "cheese cubes in a rich butter and tomato gravy"
+paneer-tikka-salad = "grilled cheese cubes on a fresh salad, much protein"
+pani-puri = "small deep-fried shells filled with spiced water and potato"
+pav-bhaji = "mashed vegetables cooked in butter, with buttered buns"
+peanut-chikki = "peanuts in hard sugar"
+prawn-curry = "prawns in a coconut gravy"
+quinoa-salad = "quinoa with raw vegetables, no frying"
+rasmalai = "soft cheese discs in sweet milk"
+rava-upma = "semolina cooked with vegetables, little oil"
+rogan-josh = "mutton in an oily red gravy"
+schezwan-fried-rice = "rice fried in a wok with hot chilli sauce"
+sprouts-chaat = "sprouted lentils with onion, tomato and lemon, no frying"
+vada-pav = "deep-fried potato ball in a bun"
+veg-dum-biryani = "spiced rice cooked with vegetables"
+veg-hakka-noodles = "noodles fried in a wok with vegetables"
+veg-manchurian = "deep-fried vegetable balls in a soy sauce"
+veg-thali-coastal = "a full plate: rice, bread, curries and a sweet"
 
 # What people say -> the word on the menu.
 [same_as]

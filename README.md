@@ -2,7 +2,7 @@
 
 Order food in your own words, from Genie's web chat or any AI assistant that supports MCP. Every dish is checked against the user's diet and allergies in code, not just in the prompt.
 
-**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, search that understands typos, Hindi words and "no peanuts", accounts, keys for AI assistants, a cart that checks every dish again, orders that need a confirmation id, holding, changing and cancelling an order with the money worked out, live tracking, the MCP server with its 8 tools, and the interactive home page. The chat comes next.
+**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, search that understands typos, Hindi words and "no peanuts", accounts, keys for AI assistants, a cart that checks every dish again, orders that need a confirmation id, holding, changing and cancelling an order with the money worked out, live tracking, the MCP server with its 8 tools, the interactive home page, and Genie, the chat that decides, shows the bill and waits for a yes.
 
 ## Run it
 
@@ -26,6 +26,50 @@ pnpm dev             # starts the backend and the website
 | http://127.0.0.1:8000/docs | Backend API, with a try-it-out page |
 
 Press `Ctrl + C` to stop both.
+
+## Wake up Genie
+
+Genie needs a Gemini key. [Google AI Studio](https://aistudio.google.com/apikey) gives one for free, with a daily limit. Put it into `.env` after `TWIGGY_GEMINI_API_KEY=` and start `pnpm dev` again. Without a key, Genie still searches and orders, but answers with fixed sentences.
+
+Sign in, tap the lamp and try:
+
+| Say | What happens |
+| --- | --- |
+| `order something spicy under 300, 30 minutes, no peanuts` | One dish, the bill, and a question. Nothing is ordered yet |
+| `yes but make it two` | Not a yes. A new bill for two |
+| `haan kar do` | The order |
+| `something nice` | One question with pictures to tap |
+| `start cooking`, `change my order`, `cancel my order` | Tells the kitchen, or asks first where it cannot be undone |
+| `order the same again` | The last order as a new bill |
+| `I moved to Pune`, `I am allergic to egg`, `make my limit 400` | Changes the profile. Asks first if something gets less safe |
+| `change my address to ...` | Shows it to correct and save. The AI never sees it |
+| `make it 1000`, `cheaper`, `something else`, `is it healthy?` | Knows what is on the screen, and what is possible |
+| `what can you do` | Everything else |
+
+Tap a green tick to see the tool call behind it, with its input and time.
+
+```bash
+pnpm try:genie       # a few conversations with the real model: answers, tools, seconds and cost
+```
+
+It takes about four minutes and 50 of the day's free requests, and also writes everything to `genie-talk.txt`. What Genie is told and what it says by itself is in `backend/twiggy/genie.toml`.
+
+## How good is Genie?
+
+<!-- evals -->
+| Measured on all sample wishes | |
+| --- | --- |
+| Wishes fulfilled | **39 of 40** (98%) |
+| Only by the contest's own checks | 39 of 40 |
+| Violations of a rule | **0** |
+| Tool calls for a wish | 2.2 |
+| Calls to an AI model | 1.9 |
+| First sign on the screen | 1.2 s (median) |
+| Whole answer | 8.1 s (median), 16.9 s (95 of 100) |
+| Cost for a wish | $0.0031 at the paid price, nothing on the free plan |
+<!-- /evals -->
+
+`pnpm evals` plays all 40 sample wishes of the contest from the first word to the order in the database, and writes this table. It needs the Gemini key and about 12 minutes on the free plan. [docs/EVALS.md](docs/EVALS.md) shows every wish, what Genie did, and what we changed after a failure.
 
 ## Try the search
 
@@ -123,7 +167,7 @@ Payments are simulated as well. No bank or card is involved; the ledger shows wh
 The website and the backend run together on [Vercel](https://vercel.com), on its free plan for personal projects. `vercel.json` describes both. Only the website has a public address; it passes `/mcp` and `/api/eval/token` on to the backend.
 
 1. Sign in to Vercel with GitHub, choose **Add New, Project** and import this repository. Leave the Root Directory at the top folder.
-2. Open **Environment Variables** and add `TWIGGY_DATABASE_URL` and `TWIGGY_AUTH_SECRET` with the values from your `.env` file. Both lines can be pasted into the first field at once. The address of the website and the safe public mode are set by themselves.
+2. Open **Environment Variables** and add `TWIGGY_DATABASE_URL` and `TWIGGY_AUTH_SECRET` with the values from your `.env` file. Add `TWIGGY_GEMINI_API_KEY` as well. All lines can be pasted into the first field at once. The address of the website and the safe public mode are set by themselves.
 3. Press **Deploy**.
 4. Test it like a stranger, from your own computer:
 
@@ -154,11 +198,19 @@ Database tests create a temporary schema and delete it afterwards, so your data 
 | --- | --- |
 | `backend/twiggy` | FastAPI backend |
 | `backend/twiggy/assistant.py` | The MCP server and its 8 tools |
+| `backend/twiggy/genie.py`, `genie.toml` | Genie: one turn of the chat, and its words |
+| `backend/twiggy/errands.py` | What Genie does besides food: orders in progress, profile, account |
+| `backend/twiggy/offers.py` | "Cheaper", "something else", how many, another city |
+| `backend/twiggy/brains.py` | Which AI model answers, and what happens at a limit |
+| `backend/twiggy/private.py` | Keeps addresses from the AI, and passwords, cards and keys out of the chat |
+| `backend/twiggy/honest.py` | Reads a yes, a no or a command, and checks what Genie says |
 | `backend/migrations` | Every change to the database tables, in order |
 | `backend/tests` | Backend tests |
+| `backend/evals` | Plays the 40 sample wishes and marks them |
 | `web/src/kitchen` | Home page: the thali, heat slider, dock, ticket, search and food counter |
 | `web/src/cart` | The dabba: cart bar, panel and its questions |
 | `web/src/order` | The bill, slide to order, and old orders |
+| `web/src/genie` | The chat, its cards and the lamp |
 | `web/src/account`, `web/src/auth` | Sign-in, profile and keys |
 | `web/src/food` | All 46 foods, drawn in code. No image files |
 | `data` | Contest dataset, unchanged |

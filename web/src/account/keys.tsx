@@ -16,6 +16,14 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "n
 
 /** Each AI assistant gets its own key, so one can be removed without breaking the others. */
 export function Keys() {
+  return (
+    <Part title="Let my AI assistant order">
+      <KeyList />
+    </Part>
+  );
+}
+
+export function KeyList() {
   const client = useQueryClient();
   const id = auth.useSession().data?.user.id;
   const keys = useQuery({ queryKey: ["keys", id], enabled: !!id, queryFn: getKeys });
@@ -44,7 +52,7 @@ export function Keys() {
   }
 
   return (
-    <Part title="Let my AI assistant order">
+    <div>
       <ul className="space-y-2">
         {keys.data?.map((k) => (
           <li key={k.id} className="flex items-center gap-4 rounded-2xl bg-white/8 py-2 pr-2 pl-5">
@@ -90,6 +98,6 @@ export function Keys() {
         <Problem>{problem}</Problem>
       </div>
       {fresh && <Connect made={fresh} onClose={() => setFresh(null)} />}
-    </Part>
+    </div>
   );
 }

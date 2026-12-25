@@ -124,6 +124,10 @@ body {
 @media (min-width: 1280px) {
   .dock-bar { flex: none; width: 12.25rem; border-radius: 1.5rem; }
 }
+/* Alone it says what it does. Next to a cart or an order only the lamp is left. */
+.genie-bar { flex: none; width: 13.5rem; padding-right: 1.1rem; background: #1d1410; }
+.dock-bar ~ .genie-bar { width: 4.5rem; padding: 0 0.5rem; }
+.dock-bar ~ .genie-bar .genie-words { display: none; }
 @media (max-width: 899px) {
   .kitchen:has(.dock-bar) .stage { padding-bottom: 13.5rem; }
   .kitchen:has(.dock-bar) .plate { width: min(100%, 100svh - 22vw - 386px, 640px); min-width: 165px; }
@@ -227,6 +231,17 @@ body {
   @starting-style {
     .drawer[open] { transform: translateX(100%); }
   }
+}
+
+/* Genie lives at night. */
+.genie-drawer { color: #fff; }
+.genie-drawer[open] {
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(120% 60% at 50% 0, #5a2a12, #2c1408 55%, #1d0d06);
+}
+@media (min-width: 640px) {
+  .genie-drawer { width: 30rem; }
 }
 
 /* One box of the dabba, seen from the side: brushed steel with a lip on top. */

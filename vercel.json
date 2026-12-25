@@ -14,7 +14,7 @@
       "framework": "fastapi",
       "entrypoint": "twiggy.main:app",
       "buildCommand": "python -m twiggy.setup_db",
-      "functions": { "**/*.py": { "excludeFiles": "{tests/**,migrations/**,scripts/**}" } }
+      "functions": { "**/*.py": { "excludeFiles": "{tests/**,migrations/**,scripts/**,evals/**}" } }
     }
   },
   "rewrites": [{ "source": "/(.*)", "destination": { "service": "web" } }]

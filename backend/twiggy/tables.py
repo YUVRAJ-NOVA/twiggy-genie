@@ -6,6 +6,7 @@ dish, Postgres itself refuses it.
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from enum import StrEnum
 from typing import Any
 
@@ -15,6 +16,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     MetaData,
+    Numeric,
     SmallInteger,
     Text,
     UniqueConstraint,
@@ -391,4 +393,57 @@ class OrderPaymentRow(Base):
     by: Mapped[str] = mapped_column(Text, comment="website, or the name of a key")
     at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.clock_timestamp()
+    )
+
+
+class ChatRow(Base):
+    """One conversation with Genie."""
+
+    __tablename__ = "chats"
+    __table_args__ = (
+        UniqueConstraint("id", "user_id"),
+        Index("ix_chats_user_id_created_at", "user_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    memory: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        server_default=text("'{}'"),
+        comment="The question that is open, and allergies mentioned in this chat",
+    )
+    busy_until: Mapped[datetime | None] = mapped_column(
+        TIMESTAMP(timezone=True), comment="Genie answers one message at a time"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now()
+    )
+
+
+class ChatMessageRow(Base):
+    __tablename__ = "chat_messages"
+    __table_args__ = (
+        CheckConstraint("by IN ('person', 'genie')", name="by"),
+        ForeignKeyConstraint(
+            ["chat_id", "user_id"], ["chats.id", "chats.user_id"], ondelete="CASCADE"
+        ),
+        Index("ix_chat_messages_chat_id_created_at", "chat_id", "created_at"),
+        Index("ix_chat_messages_user_id_created_at", "user_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    chat_id: Mapped[uuid.UUID]
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    by: Mapped[str] = mapped_column(Text)
+    parts: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, comment="What the page shows: text, dishes, a bill, the steps"
+    )
+    model: Mapped[str | None] = mapped_column(Text, comment="Empty: answered without an AI model")
+    calls: Mapped[int] = mapped_column(server_default="0", comment="Calls to an AI model")
+    tokens_in: Mapped[int] = mapped_column(server_default="0")
+    tokens_out: Mapped[int] = mapped_column(server_default="0")
+    dollars: Mapped[Decimal] = mapped_column(Numeric(12, 8), server_default="0")
+    milliseconds: Mapped[int] = mapped_column(server_default="0")
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=text("clock_timestamp()")
     )

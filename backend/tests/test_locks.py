@@ -27,7 +27,7 @@ SIGN_IN = {
 # These answer strangers. Add a path here only if it shows nothing about any person.
 FOR_EVERYONE = {
     *("/health", "/api/status", "/api/plate", "/api/foods", "/api/search"),
-    "/api/eval/token",
+    *("/api/eval/token", "/api/hello"),
 }
 
 

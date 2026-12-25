@@ -7,9 +7,10 @@ understood or reported as unknown; nothing is silently dropped.
 import re
 import tomllib
 from collections import Counter
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass, replace
 from enum import StrEnum
+from functools import cached_property
 from itertools import pairwise
 from pathlib import Path
 
@@ -29,6 +30,15 @@ class Sort(StrEnum):
     BEST = "best"
     CHEAPEST = "cheapest"
     FASTEST = "fastest"
+    SPICIEST = "spiciest"
+    TOP_RATED = "top_rated"
+
+
+class Claims(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    cart: list[str]
+    done: list[str]
 
 
 class Words(BaseModel):
@@ -41,18 +51,83 @@ class Words(BaseModel):
     and_also: frozenset[str]
     spicy: frozenset[str]
     mild: frozenset[str]
+    spiciest: frozenset[str]
+    tasty: frozenset[str]
+    light: frozenset[str]
+    heavy: frozenset[str]
+    light_foods: frozenset[str]
+    made: dict[str, str]
     cheap: frozenset[str]
     fast: frozenset[str]
     at_most_before: frozenset[str]
     at_most_after: frozenset[str]
     rupees: frozenset[str]
     minutes: frozenset[str]
+    yes: frozenset[str]
+    no: frozenset[str]
+    yes_together: frozenset[str]
+    """Two words that are a yes only side by side."""
+    cancel: frozenset[str]
+    around_an_answer: frozenset[str]
+    around_a_command: frozenset[str]
+    before_a_command: list[str]
+    same_word: dict[str, str]
+    around_a_quantity: frozenset[str]
+    numbers: dict[str, int]
+    as_well: frozenset[str]
+    upset: frozenset[str]
+    correcting: list[str]
+    claims: Claims
+    commands: dict[str, list[str]]
+    passwords: frozenset[str]
+    around_a_password: frozenset[str]
+    addresses: frozenset[str]
+    address_is: frozenset[str]
+    around_an_address: frozenset[str]
+    not_an_address: frozenset[str]
+    place_words: frozenset[str]
+    not_a_place: frozenset[str]
     diets: dict[str, Diet]
     diet_names: dict[str, Diet]
     city_names: dict[str, str]
     allergens: dict[str, frozenset[Allergen]]
     same_as: dict[str, str]
     also_called: dict[str, str]
+
+    @cached_property
+    def answers(self) -> frozenset[str]:
+        """Every word that may be in a plain yes or no."""
+        together = {word for phrase in self.yes_together for word in phrase.split()}
+        return self.yes | self.no | self.cancel | self.around_an_answer | together
+
+    @cached_property
+    def command_of(self) -> dict[tuple[str, ...], str]:
+        found: dict[tuple[str, ...], str] = {}
+        for name, phrases in self.commands.items():
+            for phrase in phrases:
+                core = self.core(phrase.split())
+                found[core] = name
+                # "Track my order" and "track order" mean the same. "My order" and "order" do not.
+                short = tuple(w for w in core if w not in ("my", "mera", "meri"))
+                if len(short) > 1:
+                    found.setdefault(short, name)
+        return found
+
+    @cached_property
+    def command_words(self) -> list[str]:
+        return sorted({w for core in self.command_of for w in core if len(w) > 4})
+
+    def core(self, tokens: Iterable[str]) -> tuple[str, ...]:
+        """The words of a command that matter."""
+        words = " ".join(self.same_word.get(t, t) for t in tokens)
+        words = words.replace("show me ", "show ")
+        for _ in range(6):
+            words = " ".join(w for w in words.split() if w not in self.around_a_command)
+            start = next((s for s in self.before_a_command if words.startswith(f"{s} ")), None)
+            if start is None:
+                break
+            words = words[len(start) :]
+        return tuple(words.split())
 
 
 def load_words() -> Words:
@@ -76,7 +151,9 @@ class Meaning:
     diet: Diet | None = None
     only_nonveg: bool = False
     spicy: bool | None = None
-    sort: Sort | None = None
+    sorts: tuple[Sort, ...] = ()
+    """ "Cheap and fast" is two."""
+    light: bool = False
     avoid: frozenset[Allergen] = frozenset()
     not_foods: frozenset[str] = frozenset()
     # Unwanted things the menu has no information about, such as onion.
@@ -85,12 +162,16 @@ class Meaning:
     max_minutes: int | None = None
 
     @property
+    def sort(self) -> Sort | None:
+        return self.sorts[0] if self.sorts else None
+
+    @property
     def says_what(self) -> bool:
         """False for "something spicy", where any food will do."""
         return any(
             [
                 *(self.foods, self.cuisines, self.restaurants, self.similar_restaurants),
-                *(self.unknown, self.only_nonveg, self.not_foods),
+                *(self.unknown, self.only_nonveg, self.not_foods, self.light),
             ]
         )
 
@@ -147,7 +228,15 @@ class Reader:
         self._food_vocabulary = set().union(*self._food_words.values()) - words.ignore
         self._cuisine_words = self._read_cuisine_names()
         self._cuisine_vocabulary = set().union(*self._cuisine_words.values())
-        self._wishes = {NONVEG, *words.diets, *words.spicy, *words.mild, *words.cheap, *words.fast}
+        self._sorts = {
+            Sort.CHEAPEST: words.cheap,
+            Sort.FASTEST: words.fast,
+            Sort.SPICIEST: words.spiciest,
+            Sort.TOP_RATED: words.tasty,
+        }
+        self._wishes = {NONVEG, *words.diets, *words.spicy, *words.mild, *words.light, *words.heavy}
+        self._wishes.update(*self._sorts.values())
+        self.light_foods = words.light_foods
         self._small_words = {*words.not_before, *words.not_after, *words.and_also, *words.ignore}
 
         # "vadapav" is vada pav, and "gol gappe" is golgappe.
@@ -255,7 +344,8 @@ class Reader:
         diet: Diet | None = None
         only_nonveg = False
         spicy: bool | None = None
-        sort: Sort | None = None
+        sorts: list[Sort] = []
+        light = False
         avoid: set[Allergen] = set()
         not_foods: set[str] = set()
         cannot_check: list[str] = []
@@ -282,9 +372,11 @@ class Reader:
             if wishes and (unwanted or self._is_wish(word, entries, wishes)):
                 if wishes & (w.spicy | w.mild):
                     spicy = bool(wishes & w.spicy) != unwanted
-                elif wishes & (w.cheap | w.fast):
+                elif wishes & (w.light | w.heavy):
+                    light = light or bool(wishes & w.light) != unwanted
+                elif found := [s for s, named in self._sorts.items() if wishes & named]:
                     if not unwanted:
-                        sort = Sort.CHEAPEST if wishes & w.cheap else Sort.FASTEST
+                        sorts += [s for s in found if s not in sorts]
                 elif NONVEG in wishes:
                     only_nonveg = not unwanted
                     diet = Diet.VEG if unwanted else diet
@@ -306,7 +398,8 @@ class Reader:
                 diet=diet,
                 only_nonveg=only_nonveg,
                 spicy=spicy,
-                sort=sort,
+                sorts=tuple(sorts),
+                light=light,
                 avoid=frozenset(avoid),
                 not_foods=frozenset(not_foods),
                 cannot_check=tuple(cannot_check),

@@ -1,21 +1,20 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { auth } from "@/auth/client";
 import { Dock } from "@/kitchen/dock";
 import { Orders } from "@/order/history";
 import { useTaste } from "@/kitchen/store";
-import { Refused, saveProfile, type Profile, type ProfileChange } from "./api";
+import { type Profile } from "./api";
 import { Header } from "./header";
 import { Keys } from "./keys";
-import { useQuestion } from "./choices";
+import { DeleteAccount, useSignOut } from "./leave";
 import { Part } from "./part";
-import { signingOut, useProfile } from "./profile-keeper";
+import { useProfile } from "./profile-keeper";
 import { History, NewPassword } from "./safety";
-import { BigButton, Field, Problem, Sheet } from "./sheet";
+import { BigButton, Problem } from "./sheet";
 import { SignIn, WhatIEat } from "./sign-in";
+import { useSave } from "./use-save";
 
 export function Me() {
   const { data: session, isPending } = auth.useSession();
@@ -65,47 +64,10 @@ export function Me() {
   );
 }
 
-function useSave() {
-  const ask = useQuestion((s) => s.ask);
-  const client = useQueryClient();
-  const id = auth.useSession().data?.user.id;
-  const [problem, setProblem] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function save(change: ProfileChange) {
-    setBusy(true);
-    setProblem("");
-    try {
-      client.setQueryData(["me", id], await saveProfile(change));
-      return true;
-    } catch (e) {
-      const { lat, lng } = change;
-      if (e instanceof Refused && e.nearestCity && lat != null && lng != null) {
-        ask({ about: "city", to: e.nearestCity, position: { lat, lng } });
-        return false;
-      }
-      setProblem(e instanceof Refused ? e.message : "Could not save this. Try again.");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
-  return { save, problem, setProblem, busy };
-}
-
 function Place({ profile }: { profile: Profile }) {
-  const { save, problem, setProblem, busy } = useSave();
+  const { save, findMe, problem, busy } = useSave();
   const [address, setAddress] = useState(profile.address ?? "");
   const changed = address.trim() !== (profile.address ?? "");
-
-  function findMe() {
-    setProblem("");
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => save({ lat: coords.latitude, lng: coords.longitude }),
-      () => setProblem("Your browser did not share your location."),
-      { timeout: 10_000, maximumAge: 60_000 },
-    );
-  }
 
   return (
     <Part title={`Bring it here, in ${profile.city ?? "my city"}`}>
@@ -180,74 +142,25 @@ function Budget({ profile }: { profile: Profile }) {
 }
 
 function Account() {
-  const router = useRouter();
-  const forget = useTaste((s) => s.forget);
-  const [sure, setSure] = useState(false);
-  const [changing, setChanging] = useState(false);
-  const [problem, setProblem] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  function gone() {
-    signingOut.now = false;
-    // Allergies are private. The next person at this computer must not see them.
-    forget();
-    router.push("/");
-  }
-
+  const [open, setOpen] = useState<"password" | "delete" | null>(null);
+  const signOut = useSignOut();
+  const close = () => setOpen(null);
+  const plain = "focus-ring min-h-11 cursor-pointer rounded-full border-2 border-white/30 px-5 transition-colors hover:border-[#ffc72c] hover:text-[#ffc72c]";
   return (
     <Part title="Account">
       <div className="flex flex-wrap gap-2 font-display font-semibold">
-        <button
-          type="button"
-          onClick={() => setChanging(true)}
-          className="focus-ring min-h-11 cursor-pointer rounded-full border-2 border-white/30 px-5 transition-colors hover:border-[#ffc72c] hover:text-[#ffc72c]"
-        >
+        <button type="button" onClick={() => setOpen("password")} className={plain}>
           Change password
         </button>
-        <button
-          type="button"
-          onClick={async () => {
-            signingOut.now = true;
-            const { error } = await auth.signOut();
-            if (!error) gone();
-            else signingOut.now = false;
-          }}
-          className="focus-ring min-h-11 cursor-pointer rounded-full border-2 border-white/30 px-5 transition-colors hover:border-[#ffc72c] hover:text-[#ffc72c]"
-        >
+        <button type="button" onClick={signOut} className={plain}>
           Sign out
         </button>
-        <button type="button" onClick={() => setSure(true)} className="focus-ring min-h-11 cursor-pointer rounded-full px-5 text-[#ff8f82] underline underline-offset-4">
+        <button type="button" onClick={() => setOpen("delete")} className="focus-ring min-h-11 cursor-pointer rounded-full px-5 text-[#ff8f82] underline underline-offset-4">
           Delete my account
         </button>
       </div>
-      {changing && <NewPassword onClose={() => setChanging(false)} />}
-      {sure && (
-        <Sheet label="Delete my account" onClose={() => setSure(false)}>
-          <h2 className="pr-10 font-modak text-4xl leading-none">Really go?</h2>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setBusy(true);
-              setProblem("");
-              const password = String(new FormData(e.currentTarget).get("password"));
-              signingOut.now = true;
-              const { error } = await auth.deleteUser({ password });
-              if (error) signingOut.now = false;
-              setBusy(false);
-              if (error) setProblem(error.code === "INVALID_PASSWORD" ? "The password is wrong." : "That did not work. Try again.");
-              else gone();
-            }}
-            className="mt-4 space-y-4"
-          >
-            <p>Your profile, keys, dabba and orders are deleted. Nobody can bring them back.</p>
-            <Field label="Password" name="password" type="password" autoComplete="current-password" />
-            <Problem>{problem}</Problem>
-            <BigButton type="submit" busy={busy} style={{ background: "#b3231a" }}>
-              Delete everything
-            </BigButton>
-          </form>
-        </Sheet>
-      )}
+      {open === "password" && <NewPassword onClose={close} />}
+      {open === "delete" && <DeleteAccount onClose={close} />}
     </Part>
   );
 }

@@ -106,6 +106,7 @@ class Understood(BaseModel):
     max_price: int | None
     max_minutes: int | None
     sort: Sort | None
+    light: bool
 
 
 class Suggestion(BaseModel):
@@ -157,14 +158,16 @@ Test = Callable[[Item], bool]
 class Searcher:
     def __init__(self, menu: Menu, reader: Reader, policies: Policies) -> None:
         self._menu = menu
-        self._reader = reader
+        self.reader = reader
         self._weights = policies.ranking
         self._spicy_from = policies.spicy_from
 
     def search(self, ask: Search) -> SearchResult:
         km = self._menu.travel_km(ask.city, ask.home)
-        meaning = self._reader.read(ask.text, ask.city, typing=ask.typing)
+        meaning = self.reader.read(ask.text, ask.city, typing=ask.typing)
         ask = _with_typed_wishes(ask, meaning)
+        # What stands in the words counts before the general order.
+        sorts = meaning.sorts or (ask.sort,)
         avoid = ask.avoid | meaning.avoid
         tests = self._tests(ask, meaning, km)
         on_sale = self._menu.on_sale(ask.city)
@@ -179,7 +182,7 @@ class Searcher:
             options = _safe(on_sale, ask, meaning)
             change = self._what_to_change(ask, meaning, tests, options, km)
             near = self._nearest(meaning, options, tests)
-            others = self._present(near, km, 4, 1, tests, ask.sort, mix=True)
+            others = self._present(near, km, 4, 1, tests, sorts, mix=True)
             shut = _safe(_matching(self._menu.closed(ask.city), tests), ask, meaning)
             closed = [_name(r) for r in {i.restaurant.id: i.restaurant for i in shut}.values()]
             cities = self._elsewhere(ask, meaning)
@@ -192,8 +195,8 @@ class Searcher:
                 ask.restaurants,
                 ask.dishes_each,
                 tests,
-                ask.sort,
-                named=self._reader.foods_named(ask.text) & meaning.foods,
+                sorts,
+                named=self.reader.foods_named(ask.text) & meaning.foods,
             ),
             understood=Understood(
                 read_as=list(meaning.read_as),
@@ -209,6 +212,7 @@ class Searcher:
                 max_price=meaning.max_price,
                 max_minutes=meaning.max_minutes,
                 sort=meaning.sort,
+                light=meaning.light,
             ),
             hidden_for_safety=_hidden(wanted, ask.diet, avoid),
             similar_restaurants=[_name(r) for r in meaning.similar_restaurants],
@@ -252,7 +256,7 @@ class Searcher:
         foods = sorted(counts, key=lambda f: (not plain(names[f]).startswith(typed), -counts[f], f))
         safe_places = {i.restaurant.id for i in _safe(self._menu.on_sale(ask.city), ask, meaning)}
         places = [
-            r.name for r in self._reader.restaurants_like(ask.text, ask.city) if r.id in safe_places
+            r.name for r in self.reader.restaurants_like(ask.text, ask.city) if r.id in safe_places
         ]
         here = {i.restaurant.cuisine for i in found}
         ideas = [
@@ -272,6 +276,7 @@ class Searcher:
                 and i.food not in meaning.not_foods
                 and (not meaning.only_nonveg or i.dish.veg_type == "nonveg")
                 and (not ids or i.restaurant.id in ids)
+                and (not meaning.light or i.food in self.reader.light_foods)
                 and _is_about(i, meaning)
             )
         if (cuisine := ask.cuisine) is not None:
@@ -349,7 +354,7 @@ class Searcher:
         def far(item: Item) -> tuple[int, int, bool]:
             return (
                 sum(not t(item) for t in numbers),
-                -self._reader.likeness(item.food, meaning.foods),
+                -self.reader.likeness(item.food, meaning.foods),
                 item.restaurant.cuisine not in cuisines,
             )
 
@@ -364,7 +369,7 @@ class Searcher:
         restaurants: int,
         dishes_each: int,
         tests: dict[Limit, Test],
-        sort: Sort,
+        sorts: tuple[Sort, ...],
         *,
         named: Collection[str] = (),
         mix: bool = False,
@@ -373,8 +378,14 @@ class Searcher:
             Sort.BEST: lambda i: i.food not in named,
             Sort.CHEAPEST: lambda i: i.dish.price,
             Sort.FASTEST: lambda i: self._menu.minutes(i, km),
+            Sort.SPICIEST: lambda i: -i.dish.spice_level,
+            Sort.TOP_RATED: lambda i: -i.dish.rating,
         }
-        ranked = sorted(items, key=lambda i: (first[sort](i), -self._score(i, km), i.dish.id))
+        items = list(items)
+        wish = (
+            first[sorts[0]] if len(sorts) == 1 else _all_at_once([first[s] for s in sorts], items)
+        )
+        ranked = sorted(items, key=lambda i: (wish(i), -self._score(i, km), i.dish.id))
         if mix:  # Only the best of each food, so the suggestions differ from each other.
             different = _first_of_each(ranked, lambda i: i.food)
             ranked = different if len(different) > 1 else ranked
@@ -425,6 +436,17 @@ class Searcher:
         )
 
 
+def _all_at_once(
+    wishes: list[Callable[[Item], float]], items: list[Item]
+) -> Callable[[Item], float]:
+    """ "Cheap, fast and tasty": the place of a dish in each list, added up."""
+    places = []
+    for wish in wishes:
+        values = sorted({wish(i) for i in items})
+        places.append((wish, {v: n / len(values) for n, v in enumerate(values)}))
+    return lambda i: sum(place[wish(i)] for wish, place in places)
+
+
 def _is_about(item: Item, meaning: Meaning) -> bool:
     food = item.food in meaning.foods
     cuisine = item.restaurant.cuisine in meaning.cuisines
@@ -465,7 +487,6 @@ def _with_typed_wishes(ask: Search, meaning: Meaning) -> Search:
         update={
             "max_price": stricter(ask.max_price, meaning.max_price),
             "max_minutes": stricter(ask.max_minutes, meaning.max_minutes),
-            "sort": meaning.sort or ask.sort,
         }
     )
 

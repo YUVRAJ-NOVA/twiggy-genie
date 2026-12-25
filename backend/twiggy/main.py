@@ -11,9 +11,10 @@ from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from twiggy.accounts import DoorKeeper
-from twiggy.api import cart, eval, explore, live, me, orders, search, status
+from twiggy.api import cart, chat, eval, explore, live, me, orders, search, status
 from twiggy.assistant import Services, build_mcp, mcp_app
 from twiggy.db import PersonGone, create_engine
+from twiggy.genie import Genie
 from twiggy.kitchen import Kitchen
 from twiggy.live import Bell
 from twiggy.orders import NoOrder, OrderRefusal
@@ -32,6 +33,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     services = Services(engine, app.state.keeper, app.state.kitchen, app.state.limiter)
     mcp = build_mcp(services, settings.web_url)
     app.state.mcp = mcp_app(mcp)
+    app.state.genie = Genie(engine, mcp, settings)
+    await app.state.genie.start()
     try:
         # Load the menu now: a missing or damaged database stops the server from starting.
         await app.state.kitchen.open()
@@ -56,6 +59,7 @@ app.include_router(me.router)
 app.include_router(cart.router)
 app.include_router(orders.router)
 app.include_router(live.router)
+app.include_router(chat.router)
 app.include_router(eval.router)
 
 

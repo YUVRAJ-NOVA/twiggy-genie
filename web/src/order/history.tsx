@@ -10,14 +10,29 @@ import { useLive } from "./live";
 import { STATUS } from "./words";
 
 const FEW = 3;
-export function Orders() {
+
+function useOrders() {
   const id = auth.useSession().data?.user.id;
-  const { data } = useQuery({ queryKey: ["orders", id], enabled: !!id, queryFn: getOrders, staleTime: 5000 });
-  const track = useLive((s) => s.track);
-  const [all, setAll] = useState(false);
+  return useQuery({ queryKey: ["orders", id], enabled: !!id, queryFn: getOrders, staleTime: 5000 });
+}
+
+export function Orders() {
+  const { data } = useOrders();
   if (!data?.length) return null;
   return (
     <Part title="My orders">
+      <OrderList />
+    </Part>
+  );
+}
+
+/** `onAgain` puts the dishes of an old order into the cart. */
+export function OrderList({ onAgain }: { onAgain?: (id: string) => void }) {
+  const { data = [] } = useOrders();
+  const track = useLive((s) => s.track);
+  const [all, setAll] = useState(false);
+  return (
+    <>
       <ul className="space-y-3">
         {(all ? data : data.slice(0, FEW)).map((o) => (
           <li key={o.id}>
@@ -43,6 +58,11 @@ export function Orders() {
               </span>
             </span>
             </button>
+            {onAgain && (
+              <button type="button" onClick={() => onAgain(o.id)} className="focus-ring mt-1 ml-3 min-h-11 cursor-pointer rounded-xl px-2 font-display font-semibold text-[#ffc72c] underline underline-offset-4">
+                Order this again
+              </button>
+            )}
           </li>
         ))}
       </ul>
@@ -51,6 +71,6 @@ export function Orders() {
           Show all
         </button>
       )}
-    </Part>
+    </>
   );
 }

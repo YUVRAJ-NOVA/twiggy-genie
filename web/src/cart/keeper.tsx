@@ -7,6 +7,7 @@ import { useProfile } from "@/account/profile-keeper";
 import { SignIn, WhatIEat } from "@/account/sign-in";
 import { auth } from "@/auth/client";
 import type { PlateDish } from "@/kitchen/api";
+import { GenieChat } from "@/genie/chat";
 import { BillSheet } from "@/order/bill";
 import { useNews } from "@/order/live";
 import { Tracker } from "@/order/tracker";
@@ -44,6 +45,7 @@ export function CartKeeper() {
 
   return (
     <>
+      <GenieChat />
       <Panel />
       <Tracker />
       {bill && id && <BillSheet onClose={closeBill} />}

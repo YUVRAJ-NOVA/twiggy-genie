@@ -12,6 +12,7 @@ import { BigButton, Sheet } from "./sheet";
 export function Connect({ made, onClose }: { made: NewKey; onClose: () => void }) {
   const id = auth.useSession().data?.user.id;
   const [copied, setCopied] = useState(false);
+  const [shown, setShown] = useState(false);
   const { data: connected = false } = useQuery({
     queryKey: ["keys", id],
     queryFn: getKeys,
@@ -48,9 +49,12 @@ export function Connect({ made, onClose }: { made: NewKey; onClose: () => void }
             </a>
           )}
           <p className="mt-4">{where}</p>
-          <pre tabIndex={0} aria-label="Setup with your key" className="focus-ring no-scrollbar mt-3 max-h-40 overflow-auto rounded-2xl bg-[#f1ece2] p-4 font-mono text-sm break-all whitespace-pre-wrap select-all">
-            {paste}
+          <pre tabIndex={0} aria-label="Setup for your assistant" className="focus-ring no-scrollbar mt-3 max-h-40 overflow-auto rounded-2xl bg-[#f1ece2] p-4 font-mono text-sm break-all whitespace-pre-wrap">
+            {shown ? paste : paste.replaceAll(made.token, `${made.token.slice(0, 4)}••••••••`)}
           </pre>
+          <button type="button" aria-pressed={shown} onClick={() => setShown(!shown)} className="focus-ring mt-1 min-h-11 cursor-pointer rounded-xl px-2 font-display font-semibold underline underline-offset-4">
+            {shown ? "Hide my key" : "Show my key"}
+          </button>
           <button
             type="button"
             onClick={copy}

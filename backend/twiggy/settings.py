@@ -31,7 +31,14 @@ class Settings(BaseSettings):
     database_url: SecretStr | None = None
     # Tests work in their own temporary schema, so they never touch real data.
     database_schema: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_]*$")
+    # Without a key Genie still searches and orders, but answers with fixed sentences.
     gemini_api_key: SecretStr | None = None
+    # Tried in this order. Each has its own free limit, so the next one helps when one is used up.
+    genie_models: str = "gemini-3.5-flash-lite, gemini-3.1-flash-lite"
+    # For someone who is upset, corrects Genie or asks for many things at once.
+    genie_careful_models: str = "gemini-3.8-flash, gemini-3.7-flash, gemini-3.6-flash"
+    # More messages in 24 hours are answered without a model, so one person cannot use up the limit.
+    genie_messages_per_day: int = 150
 
     @field_validator("database_url", "gemini_api_key", mode="before")
     @classmethod

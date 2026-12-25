@@ -148,6 +148,8 @@ function headline(r: Found, city: string, diet: string, asked: string) {
 const dishWords = (u: Found["understood"]) =>
   u.read_as.filter((w) => isWord(w) && w.length > 2 && !u.unknown_words.includes(w)).join(" ");
 
+const SORTED = { best: null, cheapest: "Cheapest first", fastest: "Fastest first", spiciest: "Spiciest first", top_rated: "Best rated first" };
+
 /** What Genie understood, so a wrong guess is easy to notice. */
 function heard({ understood: u }: Found) {
   const what = dishWords(u);
@@ -158,7 +160,8 @@ function heard({ understood: u }: Found) {
     ...u.avoid.map((a) => `No ${ALLERGEN_LABEL[a].toLowerCase()}`),
     u.max_price && `Under ₹${u.max_price}`,
     u.max_minutes && `In ${u.max_minutes} min`,
-    u.sort === "cheapest" ? "Cheapest first" : u.sort === "fastest" ? "Fastest first" : null,
+    u.light && "Light",
+    u.sort && SORTED[u.sort],
   ].filter(Boolean);
 }
 

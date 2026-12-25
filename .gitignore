@@ -25,3 +25,6 @@ next-env.d.ts
 .idea/
 .DS_Store
 Thumbs.db
+
+# What pnpm try:genie printed
+genie-talk.txt
