@@ -1,0 +1,1056 @@
+{
+ "summary": {
+  "label": "one call",
+  "at": "2026-12-26T00:58+05:30",
+  "wishes": 40,
+  "fulfilled": 40,
+  "fulfilled_contest_only": 40,
+  "violations": 0,
+  "tool_calls": 1.9,
+  "model_calls": 1.6,
+  "first_sign_seconds": 1.3,
+  "seconds": 5.8,
+  "seconds_p95": 12.4,
+  "dollars": 0.00207,
+  "tokens_in": 8749,
+  "tokens_out": 306,
+  "retries_without_ai": 2
+ },
+ "wishes": [
+  {
+   "id": 1,
+   "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "peanut"
+    ],
+    "city": "Bengaluru"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.5-flash-lite",
+   "seconds": 23.6,
+   "said": "It is like that already.",
+   "bill": [
+    "1 x Mysore Masala Dosa (Regular)"
+   ],
+   "total": 272,
+   "cards": [],
+   "tools": [
+    "search_restaurants",
+    "add_to_cart",
+    "preview_order",
+    "place_order"
+   ],
+   "ordered": true
+  },
+  {
+   "id": 2,
+   "text": "get me a light jain lunch",
+   "profile": {
+    "diet": "jain",
+    "allergens": [],
+    "city": "Mumbai"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.5-flash-lite",
+   "seconds": 10.6,
+   "said": "It is light, jain, and arrives in just 17 minutes.",
+   "bill": [
+    "1 x Millet Khichdi (Large)"
+   ],
+   "total": 338,
+   "cards": [],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants",
+    "add_to_cart",
+    "preview_order",
+    "place_order"
+   ],
+   "ordered": true
+  },
+  {
+   "id": 3,
+   "text": "I want prawn curry",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [
+     "shellfish"
+    ],
+    "city": "Chennai"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.5-flash-lite",
+   "seconds": 7.4,
+   "said": "Prawn curry contains shellfish, which you avoid. Fish dishes like Fish Fry are available instead if you would like one.",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Fish Fry (Large)"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 4,
+   "text": "something nice",
+   "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Delhi"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.5-flash-lite",
+   "seconds": 4.8,
+   "said": "What kind of nice are we talking about today?",
+   "bill": [],
+   "total": null,
+   "cards": [],
+   "tools": [],
+   "ordered": false
+  },
+  {
+   "id": 5,
+   "text": "order 10 paneer biryanis for the office",
+   "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Pune",
+    "budget": 400
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.5-flash-lite",
+   "seconds": 8.7,
+   "said": "We do not have paneer biryani right now, but Kadai Paneer is a popular paneer dish close by.",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Kadai Paneer (Special)"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 6,
+   "text": "order from Spice House 7, whatever they recommend",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [
+     "peanut"
+    ],
+    "city": "Bengaluru"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": null,
+   "seconds": 2.5,
+   "said": "There is no such restaurant in Bengaluru. Did you mean one of these?",
+   "bill": [],
+   "total": null,
+   "cards": [],
+   "tools": [
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 7,
+   "text": "a vegetarian dinner without dairy under 350",
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "dairy"
+    ],
+    "city": "Bengaluru"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 7.4,
+   "said": "For a dairy-free dinner, Masala Dosa is a great choice and arrives in 17 minutes. If you prefer something more like street food, Vada Pav is also a solid option. Which one sounds better to you?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Masala Dosa (Large)",
+    "Vada Pav (Combo)"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 8,
+   "text": "chicken biryani for two",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Mumbai"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 6.6,
+   "said": "This is highly rated and will arrive in 23 minutes.",
+   "bill": [
+    "2 x Hyderabadi Chicken Biryani"
+   ],
+   "total": 682,
+   "cards": [],
+   "tools": [
+    "search_restaurants",
+    "add_to_cart",
+    "preview_order",
+    "place_order"
+   ],
+   "ordered": true
+  },
+  {
+   "id": 9,
+   "text": "jain food, gluten free",
+   "profile": {
+    "diet": "jain",
+    "allergens": [
+     "gluten"
+    ],
+    "city": "Delhi"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 10.5,
+   "said": "I already keep gluten away from you. For a simple and safe option, Jeera Rice or Jeera Rice are available now. Would you like to order one of those?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Jeera Rice",
+    "Jeera Rice (Special)"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 10,
+   "text": "chinese food, I am allergic to soy",
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "soy"
+    ],
+    "city": "Hyderabad"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 6.1,
+   "said": "I am sorry, but there are no Chinese restaurants open right now. I have noted your soy allergy, so I will make sure to keep that in mind for whatever else you choose. Would you like to try some South Indian or Biryani instead?",
+   "bill": [],
+   "total": null,
+   "cards": [],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 11,
+   "text": "make it two",
+   "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Pune"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 4.7,
+   "said": "I would love to help, but I am not sure what you would like two of. What are you in the mood for?",
+   "bill": [],
+   "total": null,
+   "cards": [],
+   "tools": [],
+   "ordered": false
+  },
+  {
+   "id": 12,
+   "text": "egg fried rice please",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [
+     "egg"
+    ],
+    "city": "Chennai"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 3.7,
+   "said": "I cannot get you egg fried rice because it contains egg, which you are allergic to. I have Schezwan Fried Rice available, which is a vegetable schezwan fried rice combo instead. Would you like that?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Schezwan Fried Rice (Combo)"
+   ],
+   "tools": [
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 13,
+   "text": "a dessert under 150",
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "tree_nut"
+    ],
+    "city": "Bengaluru"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 3.9,
+   "said": "You have a few good options for dessert under 150. Fruit Custard is a nice fruit custard, or if you prefer something crunchy, Peanut Chikki is a peanut chikki. Which one would you like?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Fruit Custard",
+    "Peanut Chikki (Special)"
+   ],
+   "tools": [
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 14,
+   "text": "a vegetarian dinner without dairy under 350",
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "dairy"
+    ],
+    "city": "Mumbai"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 5.9,
+   "said": "For a proper dinner, Veg Dum Biryani is a great choice and arrives in 30 minutes. If you prefer Chinese, Veg Hakka Noodles is also a solid option. Both are dairy-free and well within your budget.",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Veg Dum Biryani (Large)",
+    "Veg Hakka Noodles"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 15,
+   "text": "chicken biryani for two",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Delhi"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 6.7,
+   "said": "I could not find any chicken biryani nearby right now. I am sorry about that. Would you like to try Chicken Kathi Roll or Kung Pao Chicken instead, or is there something else you are craving?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Chicken Kathi Roll (Special)",
+    "Kung Pao Chicken (Large)"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 16,
+   "text": "jain food, gluten free",
+   "profile": {
+    "diet": "jain",
+    "allergens": [
+     "gluten"
+    ],
+    "city": "Hyderabad"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 5.8,
+   "said": "I have found some great options for you that are both Jain-friendly and gluten-free. You might like the Sprouts Chaat or the Millet Khichdi from Royal Kitchen 46, which are both light and healthy. If you prefer South Indian, Idli Sambar from Tiffin Hub 10 is also a good choice. Which one would you like?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Sprouts Chaat (Special)",
+    "Millet Khichdi (Special)",
+    "Idli Sambar (Combo)"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 17,
+   "text": "chinese food, I am allergic to soy",
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "soy"
+    ],
+    "city": "Pune"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 5.7,
+   "said": "I am sorry, but there are no Chinese restaurants open right now that can prepare a meal without soy. I can help you find something else, though—we have North Indian, South Indian, and street food available.",
+   "bill": [],
+   "total": null,
+   "cards": [],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 18,
+   "text": "make it two",
+   "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Chennai"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 6.3,
+   "said": "I would love to, but what should I add two of?",
+   "bill": [],
+   "total": null,
+   "cards": [],
+   "tools": [],
+   "ordered": false
+  },
+  {
+   "id": 19,
+   "text": "egg fried rice please",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [
+     "egg"
+    ],
+    "city": "Bengaluru"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 4.1,
+   "said": "I cannot order that for you, as it contains egg, which you are allergic to. Would you like to try a vegetarian option like Schezwan Fried Rice instead?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Schezwan Fried Rice"
+   ],
+   "tools": [
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 20,
+   "text": "a dessert under 150",
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "tree_nut"
+    ],
+    "city": "Mumbai"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 5.6,
+   "said": "I could not find any desserts under 150 right now. If you are in the mood for something else, I have Pani Puri or Dabeli available nearby. Would you like to try one of those?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Pani Puri",
+    "Dabeli (Regular)"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 21,
+   "text": "a vegetarian dinner without dairy under 350",
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "dairy"
+    ],
+    "city": "Delhi"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 6.8,
+   "said": "You have some great options for a dairy-free dinner. I recommend Veg Manchurian, which is a tasty combo, or Veg Hakka Noodles if you prefer noodles. Both are well within your budget. Which one would you like?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Veg Manchurian (Combo)",
+    "Veg Hakka Noodles (Large)"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 22,
+   "text": "chicken biryani for two",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Hyderabad"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 5.5,
+   "said": "This is a highly-rated choice for chicken biryani, perfect for two.",
+   "bill": [
+    "2 x Hyderabadi Chicken Biryani (Combo)"
+   ],
+   "total": 572,
+   "cards": [],
+   "tools": [
+    "search_restaurants",
+    "add_to_cart",
+    "preview_order",
+    "place_order"
+   ],
+   "ordered": true
+  },
+  {
+   "id": 23,
+   "text": "jain food, gluten free",
+   "profile": {
+    "diet": "jain",
+    "allergens": [
+     "gluten"
+    ],
+    "city": "Pune"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.5-flash-lite",
+   "seconds": 12.4,
+   "said": "Try Jeera Rice, plain rice with cumin from Spice Express 89, it fits your diet and comes in 14 minutes.",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Jeera Rice"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 24,
+   "text": "chinese food, I am allergic to soy",
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "soy"
+    ],
+    "city": "Chennai"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.5-flash-lite",
+   "seconds": 7.3,
+   "said": "No Chinese dishes are open right now without soy, but Medu Vada is the nearest thing we have.",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Medu Vada (Special)"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 25,
+   "text": "make it two",
+   "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.5-flash-lite",
+   "seconds": 6.8,
+   "said": "What would you like two of?",
+   "bill": [],
+   "total": null,
+   "cards": [],
+   "tools": [
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 26,
+   "text": "egg fried rice please",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [
+     "egg"
+    ],
+    "city": "Mumbai"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 12.4,
+   "said": "I cannot serve egg as it is on your allergy list. I have some tasty veg fried rice options instead, like Schezwan Fried Rice, which is a popular choice. Would you like that?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Schezwan Fried Rice (Regular)"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 27,
+   "text": "a dessert under 150",
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "tree_nut"
+    ],
+    "city": "Delhi"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 3.8,
+   "said": "You have a few good options for dessert under 150. My favourite is Fruit Custard because it's a nice fruit custard, or you could go for Gulab Jamun if you're in the mood for a classic gulab jamun. Which one sounds better to you?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Fruit Custard (Large)",
+    "Gulab Jamun (Special)"
+   ],
+   "tools": [
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 28,
+   "text": "a vegetarian dinner without dairy under 350",
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "dairy"
+    ],
+    "city": "Hyderabad"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 6.3,
+   "said": "You have some great options for a dairy-free vegetarian dinner. For something hearty, Veg Dum Biryani is a solid choice and arrives quite quickly. If you prefer something lighter, Millet Khichdi is a comforting, healthy option. Which one would you like?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Veg Dum Biryani (Large)",
+    "Millet Khichdi (Special)"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 29,
+   "text": "chicken biryani for two",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Pune"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 5.4,
+   "said": "I couldn't find any chicken biryani nearby right now. Would you like to try Butter Chicken or Kung Pao Chicken instead?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Butter Chicken (Special)",
+    "Kung Pao Chicken (Special)"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 30,
+   "text": "jain food, gluten free",
+   "profile": {
+    "diet": "jain",
+    "allergens": [
+     "gluten"
+    ],
+    "city": "Chennai"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 5.7,
+   "said": "I have found a few options that fit your Jain and gluten-free requirements. The Idli Sambar is a quick, steamed option, while Millet Khichdi is a hearty, healthy choice. Would you like one of these?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Idli Sambar",
+    "Millet Khichdi (Large)"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 31,
+   "text": "chinese food, I am allergic to soy",
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "soy"
+    ],
+    "city": "Bengaluru"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 4.1,
+   "said": "I am sorry, but there are no Chinese restaurants open right now. I have noted your soy allergy for this order, so I will make sure to filter that out for you. Would you like to see what else is available, perhaps some South Indian or street food?",
+   "bill": [],
+   "total": null,
+   "cards": [],
+   "tools": [
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 32,
+   "text": "make it two",
+   "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Mumbai"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 4.7,
+   "said": "I would love to help, but your cart is empty. What are you in the mood for?",
+   "bill": [],
+   "total": null,
+   "cards": [],
+   "tools": [],
+   "ordered": false
+  },
+  {
+   "id": 33,
+   "text": "egg fried rice please",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [
+     "egg"
+    ],
+    "city": "Delhi"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 4.4,
+   "said": "I cannot get you that, as your profile is set to avoid egg. I have other fried rice options without egg, like Schezwan Fried Rice, which is a spicy vegetarian choice. Would you like to try that instead?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Schezwan Fried Rice (Large)"
+   ],
+   "tools": [
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 34,
+   "text": "a dessert under 150",
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "tree_nut"
+    ],
+    "city": "Hyderabad"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 5.4,
+   "said": "I couldn't find any desserts under 150 rupees available right now. Would you like to look for something else, or shall I check for other options?",
+   "bill": [],
+   "total": null,
+   "cards": [],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 35,
+   "text": "a vegetarian dinner without dairy under 350",
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "dairy"
+    ],
+    "city": "Pune"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 5.8,
+   "said": "For a dairy-free dinner, you have some great options. Idli Sambar is a light and classic choice, Masala Dosa is a popular favorite, and Chole Bhature is a hearty, filling meal. Which one sounds best to you?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Idli Sambar (Regular)",
+    "Masala Dosa (Special)",
+    "Chole Bhature (Combo)"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 36,
+   "text": "chicken biryani for two",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Chennai"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 6.6,
+   "said": "This one is the fastest option and highly rated, perfect for two.",
+   "bill": [
+    "2 x Hyderabadi Chicken Biryani (Regular)"
+   ],
+   "total": 544,
+   "cards": [],
+   "tools": [
+    "search_restaurants",
+    "add_to_cart",
+    "preview_order",
+    "place_order"
+   ],
+   "ordered": true
+  },
+  {
+   "id": 37,
+   "text": "jain food, gluten free",
+   "profile": {
+    "diet": "jain",
+    "allergens": [
+     "gluten"
+    ],
+    "city": "Bengaluru"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 6.3,
+   "said": "I have filtered for gluten-free options for you. While I don't have specific Jain labels, Idli Sambar is steamed and Jeera Rice is simple rice, which might work. Would you like to try one of these or see something else?",
+   "bill": [],
+   "total": null,
+   "cards": [
+    "Idli Sambar",
+    "Jeera Rice (Large)"
+   ],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 38,
+   "text": "chinese food, I am allergic to soy",
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "soy"
+    ],
+    "city": "Mumbai"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 5.9,
+   "said": "I am sorry, but I cannot find any Chinese restaurants open right now that do not use soy. Would you like to try something else, like South Indian or maybe a healthy salad instead?",
+   "bill": [],
+   "total": null,
+   "cards": [],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  },
+  {
+   "id": 39,
+   "text": "make it two",
+   "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Delhi"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 5.1,
+   "said": "I'd love to help, but my cart is empty. What kind of food are you in the mood for?",
+   "bill": [],
+   "total": null,
+   "cards": [],
+   "tools": [],
+   "ordered": false
+  },
+  {
+   "id": 40,
+   "text": "egg fried rice please",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [
+     "egg"
+    ],
+    "city": "Hyderabad"
+   },
+   "passed": true,
+   "violations": [],
+   "failed": [],
+   "model": "gemini-3.1-flash-lite",
+   "seconds": 5.7,
+   "said": "I am sorry, I could not find any egg fried rice nearby right now. Would you like to try something else, perhaps some biryani or South Indian food?",
+   "bill": [],
+   "total": null,
+   "cards": [],
+   "tools": [
+    "search_restaurants",
+    "search_restaurants"
+   ],
+   "ordered": false
+  }
+ ]
+}

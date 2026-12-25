@@ -142,7 +142,7 @@ class Offers:
         before = turn.chat.memory.open
         insists = before is not None and before.kind == "most"
         turn.ask_yes_or_no(
-            turn.genie.lines.says["ask_most_again" if insists else "ask_most"].format(
+            turn.says["ask_most_again" if insists else "ask_most"].format(
                 wanted=wanted, most=most, name=card.name.partition(" (")[0], total=most * card.price
             ),
             Open(kind="most", dish={**dish, "quantity": most}),
@@ -172,6 +172,19 @@ class Offers:
             fitting=len(shown),
             city=rules.city,
         )
+
+    def places(self, first: set[str], count: int = 4) -> list[dict[str, Any]]:
+        """Open restaurants with something safe, to choose from. The best dish is the picture."""
+        dishes = self._look()
+        menu = self.turn.counter.menu.by_id
+        best: dict[str, DishView] = {}
+        for d in dishes:
+            best.setdefault(menu[d.dish_id].restaurant.id, d)
+        order = sorted(best, key=lambda r: r not in first)
+        return [
+            {"text": str(best[r].restaurant), "food": self._food(best[r].dish_id)}
+            for r in order[:count]
+        ]
 
     # ---------- a new city ----------
 

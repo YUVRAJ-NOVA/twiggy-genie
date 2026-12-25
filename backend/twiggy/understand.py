@@ -78,6 +78,9 @@ class Words(BaseModel):
     upset: frozenset[str]
     correcting: list[str]
     claims: Claims
+    hinglish: frozenset[str]
+    english: frozenset[str]
+    hindi_sounds: dict[str, str]
     commands: dict[str, list[str]]
     passwords: frozenset[str]
     around_a_password: frozenset[str]

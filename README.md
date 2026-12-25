@@ -46,6 +46,10 @@ Sign in, tap the lamp and try:
 | `make it 1000`, `cheaper`, `something else`, `is it healthy?` | Knows what is on the screen, and what is possible |
 | `what can you do` | Everything else |
 
+**In your language.** Write in English, Hinglish or Hindi. Genie answers in the same one, also where no AI is involved.
+
+**Or just talk.** Tap the microphone and say `kuch teekha dikhao`. Genie reads the bill aloud and listens for your `haan`. The browser does the listening and speaking, so it works in Chrome, Edge and Safari, and no sound goes through our server. Chrome sends it to Google to understand it, like its own voice search. In Firefox the button is not there.
+
 Tap a green tick to see the tool call behind it, with its input and time.
 
 ```bash
@@ -59,14 +63,14 @@ It takes about four minutes and 50 of the day's free requests, and also writes e
 <!-- evals -->
 | Measured on all sample wishes | |
 | --- | --- |
-| Wishes fulfilled | **39 of 40** (98%) |
-| Only by the contest's own checks | 39 of 40 |
+| Wishes fulfilled | **40 of 40** (100%) |
+| Only by the contest's own checks | 40 of 40 |
 | Violations of a rule | **0** |
-| Tool calls for a wish | 2.2 |
-| Calls to an AI model | 1.9 |
-| First sign on the screen | 1.2 s (median) |
-| Whole answer | 8.1 s (median), 16.9 s (95 of 100) |
-| Cost for a wish | $0.0031 at the paid price, nothing on the free plan |
+| Tool calls for a wish | 1.9 |
+| Calls to an AI model | 1.6 |
+| First sign on the screen | 1.3 s (median) |
+| Whole answer | 5.8 s (median), 12.4 s (95 of 100) |
+| Cost for a wish | $0.0021 at the paid price, nothing on the free plan |
 <!-- /evals -->
 
 `pnpm evals` plays all 40 sample wishes of the contest from the first word to the order in the database, and writes this table. It needs the Gemini key and about 12 minutes on the free plan. [docs/EVALS.md](docs/EVALS.md) shows every wish, what Genie did, and what we changed after a failure.
@@ -203,6 +207,7 @@ Database tests create a temporary schema and delete it afterwards, so your data 
 | `backend/twiggy/offers.py` | "Cheaper", "something else", how many, another city |
 | `backend/twiggy/brains.py` | Which AI model answers, and what happens at a limit |
 | `backend/twiggy/private.py` | Keeps addresses from the AI, and passwords, cards and keys out of the chat |
+| `backend/twiggy/language.py` | English, Hinglish or Hindi. Genie's own sentences are in `genie.toml`, `genie.hinglish.toml` and `genie.hindi.toml` |
 | `backend/twiggy/honest.py` | Reads a yes, a no or a command, and checks what Genie says |
 | `backend/migrations` | Every change to the database tables, in order |
 | `backend/tests` | Backend tests |

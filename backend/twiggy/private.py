@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from twiggy.honest import read_command
+from twiggy.language import in_english_letters
 from twiggy.understand import LONGEST_TEXT, Reader, Words
 
 _KEY = re.compile(r"\b(?:twg_|sk-|AIza|ghp_)[\w-]{6,}")
@@ -46,6 +47,9 @@ def listen(said: str, reader: Reader, words: Words, *, waiting_for_address: bool
 
 
 def read_private(said: str, words: Words, *, waiting_for_address: bool = False) -> Read:
+    roman = in_english_letters(said, words)
+    if roman != said:
+        return _read_hindi(said, roman, words)
     tokens = [t.casefold() for t in _WORD.findall(said)]
     if words.passwords.intersection(tokens):
         # "Change my password" has nothing to hide. "My password is ..." has.
@@ -61,6 +65,17 @@ def read_private(said: str, words: Words, *, waiting_for_address: bool = False) 
     if waiting_for_address and _looks_like_one(said, words):
         return Read(said, Private.ADDRESS, said.strip())
     return Read(said)
+
+
+def _read_hindi(said: str, roman: str, words: Words) -> Read:
+    """Hindi letters. The address is not taken out of the sentence; the person writes it down."""
+    tokens = set(roman.split())
+    if words.passwords & tokens:
+        return Read(_BIN, Private.PASSWORD)
+    cleaned = _KEY.sub(_BIN, _CARD.sub(lambda m: _BIN if _is_card(m.group()) else m.group(), said))
+    if cleaned != said:
+        return Read(cleaned, Private.SECRET)
+    return Read(said, Private.ADDRESS if words.addresses & tokens else None)
 
 
 def _has(said: str, some: frozenset[str]) -> bool:

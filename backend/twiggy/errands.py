@@ -141,7 +141,7 @@ class Errands:
             turn.show("steps", turn.steps)
 
     def _next(self, *ideas: str) -> None:
-        self.turn.show("next", list(ideas))
+        self.turn.suggest(*ideas)
 
     # ---------- orders ----------
 
@@ -195,7 +195,7 @@ class Errands:
             self.show_order(order, line=f"late_{what}" if order.status not in DONE else None)
         elif what is ForTheOrder.START_COOKING and by_model:
             self.turn.ask_yes_or_no(
-                self.turn.genie.lines.says["ask_start"], Open(kind="start", order_id=order.id)
+                self.turn.says["ask_start"], Open(kind="start", order_id=order.id)
             )
         elif what is ForTheOrder.HOLD:
             await self.hold(order.id)
@@ -227,9 +227,7 @@ class Errands:
             )
         except OrderRefused as no:
             if no.refusal.reason is NoOrder.CART_NOT_EMPTY:
-                turn.ask_yes_or_no(
-                    turn.genie.lines.says["ask_hold"], Open(kind="hold", order_id=order_id)
-                )
+                turn.ask_yes_or_no(turn.says["ask_hold"], Open(kind="hold", order_id=order_id))
             else:
                 self._refused(no)
             return
@@ -251,7 +249,7 @@ class Errands:
         elif not order.can_cancel:
             self.show_order(order, line=f"too_late_{order.status.lower()}")
         else:
-            text = self.turn.genie.lines.says["ask_cancel"].format(total=order.total)
+            text = self.turn.says["ask_cancel"].format(total=order.total)
             self.turn.ask_yes_or_no(text, Open(kind="cancel", order_id=order.id))
 
     async def again(self, order_id: str | None = None, *, new_cart: bool = False) -> None:
@@ -297,7 +295,7 @@ class Errands:
         if not cart["lines"]:
             turn.say_line("nothing_to_order")
         elif not sure:
-            turn.ask_yes_or_no(turn.genie.lines.says["ask_empty"], Open(kind="empty"))
+            turn.ask_yes_or_no(turn.says["ask_empty"], Open(kind="empty"))
         else:
             await self._act(
                 "empty_cart", {}, lambda: empty_cart(self.engine, turn.counter, turn.person)
@@ -379,7 +377,7 @@ class Errands:
 
     def _ask(self, ask: dict[str, Any], now: Profile) -> None:
         questions = []
-        says = self.turn.genie.lines.says
+        says = self.turn.says
         if "city" in ask:
             questions.append(says["ask_city"].format(city=ask["city"]))
         if "diet" in ask:
@@ -508,11 +506,11 @@ class Errands:
         self.turn.show("ask", {"question": question, "yes": None, "options": cards})
 
     def choose_city(self, now: Profile) -> None:
-        question = self.turn.genie.lines.says["choose_city"].format(city=now.city)
+        question = self.turn.says["choose_city"].format(city=now.city)
         self._choose(question, [(c, {"city": c}) for c in self.cities() if c != now.city])
 
     async def show(self, page: Page) -> None:
-        turn, says = self.turn, self.turn.genie.lines.says
+        turn, says = self.turn, self.turn.says
         match page:
             case Page.ADDRESS | Page.NAME:
                 self.form(page.value)

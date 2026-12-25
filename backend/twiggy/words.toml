@@ -48,6 +48,23 @@ light_foods = [
   "lemon-rice",
 ]
 
+# How someone writes. See language.py. Only words that belong to one of the two.
+hinglish = [
+  "hai", "hain", "hu", "hun", "hoon", "ho", "hoga", "hogi", "tha", "thi", "raha", "rahi", "rahe", "kya", "kyu", "kyun", "kaun", "kab", "kahan",
+  "kaha", "kaise", "kitna", "kitne", "kitni", "kaunsa", "mujhe", "mera", "meri", "mere", "tum", "tumhara", "aap", "aapka", "hum", "humein",
+  "kuch", "koi", "sab", "aur", "bhi", "nahi", "nahin", "nhi", "mat", "haan", "haa", "han", "ji", "karo", "kar", "kardo", "karna", "karke",
+  "dedo", "dena", "lao", "lana", "batao", "bata", "dikhao", "dikha", "chahiye", "chaiye", "khana", "khane", "khaana", "bhook", "lagi", "wala",
+  "wali", "wale", "accha", "acha", "achha", "acchi", "bhai", "yaar", "arre", "abhi", "aaj", "kal", "jaldi", "sasta", "saste", "teekha", "tikha",
+  "meetha", "thoda", "zyada", "bahut", "ka", "ke", "ki", "ko", "se", "mein", "liye", "ek", "teen", "chalega", "theek", "thik", "matlab", "wahi",
+  "phir", "badlo", "hatao", "mangwao", "mangwa", "log", "bas", "sahi", "galat", "maine", "bola", "bolo", "sirf", "ya", "naya", "pata",
+]
+english = [
+  "the", "is", "are", "am", "was", "were", "you", "your", "i", "my", "me", "it", "this", "that", "what", "how", "why", "who", "when", "where",
+  "which", "can", "could", "would", "will", "please", "want", "need", "order", "something", "show", "give", "tell", "make", "for", "with",
+  "and", "or", "not", "of", "to", "in", "under", "from", "have", "has", "do", "does", "did", "a", "an", "but", "than", "too", "cheaper",
+  "faster", "less", "more", "cancel", "change", "track", "start", "cooking", "now", "again", "same", "else", "yes",
+]
+
 # A clear yes or no to a question on the screen. Only code reads this, never the AI. A message counts
 # only if every single word is listed here, so "yes, but make it two" is not a yes.
 yes = [
@@ -59,7 +76,7 @@ no = [
   "no", "n", "nope", "nahi", "nahin", "nhi", "nai", "mat", "dont", "stop", "wait", "ruko", "rehne", "leave", "chhodo",
   "👎", "❌",
 ]
-yes_together = ["do it", "go ahead", "kar do", "kar de", "de do"]
+yes_together = ["do it", "go ahead", "kar do", "kar de", "de do", "manga do", "sahi hai", "laga do"]
 cancel = ["cancel", "radd", "hatao", "hata"]
 around_an_answer = [
   "a", "it", "the", "this", "that", "please", "pls", "kar", "de", "dedo", "hai", "bhai", "yaar", "now", "for", "me",
@@ -148,6 +165,35 @@ shakahari = "veg"
 jain = "jain"
 
 # Other names in a profile, compared without spaces and dashes.
+# Hindi words as they sound letter by letter, and how the lists above write them.
+[hindi_sounds]
+oardar = "order"
+kainsal = "cancel"
+kainsil = "cancel"
+badalo = "badlo"
+badalana = "badalna"
+vahi = "wahi"
+rahane = "rehne"
+kan = "kam"
+vala = "wala"
+vali = "wali"
+kart = "cart"
+bil = "bill"
+tin = "teen"
+panch = "paanch"
+tun = "tum"
+ap = "aap"
+nan = "naam"
+sakate = "sakte"
+chahie = "chahiye"
+dhanyavad = "dhanyavaad"
+oke = "ok"
+yas = "yes"
+pasavard = "password"
+otipi = "otp"
+diskaunt = "discount"
+tikha = "teekha"
+
 [diet_names]
 vegetarian = "veg"
 pureveg = "veg"
@@ -169,7 +215,7 @@ hold = [
   "order badalna hai", "order roko",
 ]
 go_on = [
-  "keep it as it was", "keep my order", "keep my order as it was", "keep my order as it is", "let it go on",
+  "order rehne do", "keep it as it was", "keep my order", "keep my order as it was", "keep my order as it is", "let it go on",
   "continue my order", "resume my order",
 ]
 track = [
@@ -222,8 +268,8 @@ discount = [
   "coupon", "do you have a coupon", "any coupon", "promo code", "is there any discount", "discount milega", "kuch discount do",
 ]
 thanks = ["thanks", "thank you", "thank you so much", "thanks a lot", "shukriya", "dhanyavaad", "thank you very much"]
-cheaper = ["cheaper", "something cheaper", "show me something cheaper", "cheaper one", "kuch sasta", "sasta wala", "anything cheaper"]
-faster = ["faster", "something faster", "show me something faster", "faster one", "anything faster", "jaldi wala"]
+cheaper = ["cheaper", "something cheaper", "show me something cheaper", "cheaper one", "kuch sasta", "kuch sasta dikhao", "sasta dikhao", "sasta wala", "anything cheaper"]
+faster = ["faster", "something faster", "show me something faster", "faster one", "anything faster", "jaldi wala", "jaldi wala dikhao"]
 milder = ["less spicy", "something less spicy", "milder", "something milder", "kam teekha", "kam mirchi"]
 something_else = [
   "something else", "show me something else", "anything else", "kuch aur", "kuch aur dikhao", "show more", "show me more",

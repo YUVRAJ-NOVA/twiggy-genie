@@ -31,7 +31,7 @@ const headers = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "geolocation=(self), camera=(), microphone=(), payment=(), usb=()",
+  "Permissions-Policy": "geolocation=(self), camera=(), microphone=(self), payment=(), usb=()",
   "Cross-Origin-Opener-Policy": "same-origin",
   ...(developing ? {} : { "Strict-Transport-Security": "max-age=63072000; includeSubDomains" }),
 };

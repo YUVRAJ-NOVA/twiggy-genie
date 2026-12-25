@@ -16,6 +16,8 @@ import { Changed, FormCard, PageCard, Restaurants } from "./account";
 import { MagicLamp } from "./lamp";
 import { Ask, Bill, Dishes, OrderCard, Steps } from "./parts";
 import { useGenie } from "./store";
+import { aloud, MicIcon, TalkBar } from "./talk";
+import { useCanTalk, useVoice } from "./voice";
 
 type Wish = { said: Said; shown: string };
 
@@ -101,12 +103,17 @@ const transport = new DefaultChatTransport<GenieMessage>({
 function Talk({ before, hello, starters, first, onClose }: { before: GenieMessage[]; hello: string; starters: Idea[]; first: Wish | null; onClose: () => void }) {
   const client = useQueryClient();
   const fresh = useRef(false);
+  const voice = useVoice((words) => say({ text: words }, words));
   const { messages, sendMessage, setMessages, status, error, clearError } = useChat<GenieMessage>({
     messages: before,
     transport,
     dataPartSchemas: dataSchemas,
     messageMetadataSchema: costSchema,
-    onFinish: () => {
+    onError: () => voice.stop(),
+    onFinish: ({ message }) => {
+      // Someone who has to type a password or look at a page needs their eyes.
+      if (dataOf(message, "page")?.page === "password") voice.stop();
+      else voice.answer(aloud(message));
       for (const what of ["cart", "orders", "me", "keys", "history"]) void client.invalidateQueries({ queryKey: [what] });
     },
   });
@@ -162,7 +169,12 @@ function Talk({ before, hello, starters, first, onClose }: { before: GenieMessag
           </div>
         )}
       </Frame>
-      <Composer busy={busy} onSay={(text) => say({ text }, text)} />
+      {voice.problem && (
+        <p role="alert" className="mx-4 mb-1 rounded-2xl bg-[#b3231a] px-4 py-2 font-display font-semibold">
+          {voice.problem}
+        </p>
+      )}
+      {voice.phase === "off" ? <Composer busy={busy} onSay={(text) => say({ text }, text)} onTalk={voice.start} /> : <TalkBar voice={voice} />}
     </>
   );
 }
@@ -310,7 +322,7 @@ function Message({ message, secret, live, onSay }: { message: GenieMessage; secr
       {form && <FormCard key={form.id} form={form} {...shared} />}
       {restaurants && <Restaurants places={restaurants} {...shared} />}
       {page && <PageCard page={page} {...shared} />}
-      {ask && <Ask ask={ask} {...shared} />}
+      {ask && <Ask ask={ask} language={dataOf(message, "language") ?? "en"} {...shared} />}
       {order && <OrderCard orderId={order.order_id} />}
     </div>
   );
@@ -342,7 +354,8 @@ function Next({ message, onSay }: { message: GenieMessage; onSay: (text: string)
   );
 }
 
-function Composer({ busy, onSay }: { busy: boolean; onSay: (text: string) => void }) {
+function Composer({ busy, onSay, onTalk }: { busy: boolean; onSay: (text: string) => void; onTalk?: () => void }) {
+  const canTalk = useCanTalk();
   const [text, setText] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
   // On a phone the keyboard would cover the first ideas.
@@ -378,11 +391,17 @@ function Composer({ busy, onSay }: { busy: boolean; onSay: (text: string) => voi
         }}
         className="focus-ring no-scrollbar field-sizing-content max-h-32 min-h-13 flex-1 resize-none rounded-3xl bg-white px-5 py-3 font-display text-lg leading-snug font-medium text-coal placeholder:text-coal/60"
       />
-      <motion.button type="submit" disabled={!ready} aria-label="Send" whileTap={{ scale: 0.88 }} className="focus-ring grid size-13 shrink-0 cursor-pointer place-items-center rounded-full bg-[#ffc72c] text-coal transition-opacity disabled:cursor-default disabled:opacity-40">
+      {onTalk && canTalk && !text.trim() ? (
+        <motion.button key="talk" type="button" disabled={busy} onClick={onTalk} aria-label="Talk to Genie" whileTap={{ scale: 0.88 }} initial={{ scale: 0.6 }} animate={{ scale: 1 }} className="focus-ring grid size-13 shrink-0 cursor-pointer place-items-center rounded-full bg-[#ffc72c] text-coal disabled:opacity-40">
+          <MicIcon />
+        </motion.button>
+      ) : (
+      <motion.button key="send" type="submit" disabled={!ready} aria-label="Send" whileTap={{ scale: 0.88 }} className="focus-ring grid size-13 shrink-0 cursor-pointer place-items-center rounded-full bg-[#ffc72c] text-coal transition-opacity disabled:cursor-default disabled:opacity-40">
         <svg viewBox="0 0 24 24" aria-hidden="true" className="size-7">
           <path d="M12 20V5M5 11.5L12 4.5L19 11.5" stroke="currentColor" strokeWidth="3.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </motion.button>
+      )}
     </form>
   );
 }

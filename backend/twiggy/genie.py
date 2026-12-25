@@ -73,6 +73,7 @@ from twiggy.honest import (
     sentences,
 )
 from twiggy.kitchen import Counter
+from twiggy.language import NAME, Language, language_of
 from twiggy.offers import Offers
 from twiggy.orders import Order
 from twiggy.private import Private
@@ -114,13 +115,20 @@ class Meal(BaseModel):
     starters: list[str]
 
 
-class Lines(BaseModel):
-    """genie.toml"""
+class Sayings(BaseModel):
+    """What Genie says by itself, in one language."""
+
+    says: dict[str, str]
+    says_in_turns: dict[str, list[str]] = {}
+    """Sentences that come up often, so that Genie does not sound like a machine."""
+    chips: dict[str, str] = {}
+    """Suggestions to tap. Each is a command that code understands as well."""
+
+
+class Lines(Sayings):
+    """genie.toml. The other languages have files of their own."""
 
     instructions: str
-    says: dict[str, str]
-    says_in_turns: dict[str, list[str]]
-    """Sentences that come up often, so that Genie does not sound like a machine."""
     did: dict[str, str]
     meals: list[Meal]
 
@@ -129,10 +137,20 @@ class Lines(BaseModel):
         return next(m for m in self.meals if hour < m.until)
 
 
+def _toml(name: str) -> dict[str, Any]:
+    return tomllib.loads(Path(__file__).with_name(name).read_text("utf-8"))
+
+
 def load_lines() -> Lines:
-    return Lines.model_validate(
-        tomllib.loads(Path(__file__).with_name("genie.toml").read_text("utf-8"))
-    )
+    return Lines.model_validate(_toml("genie.toml"))
+
+
+def load_sayings(lines: Lines) -> dict[Language, Sayings]:
+    return {
+        Language.ENGLISH: lines,
+        Language.HINGLISH: Sayings.model_validate(_toml("genie.hinglish.toml")),
+        Language.HINDI: Sayings.model_validate(_toml("genie.hindi.toml")),
+    }
 
 
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
@@ -187,6 +205,7 @@ class Turn:
     seen: dict[str, DishView] = field(default_factory=dict)
     found: list[str] = field(default_factory=list)
     near: bool = False
+    really_there: bool = False
     not_there: bool = False
     """No open kitchen has what this message names."""
     numbers: set[int] = field(default_factory=set)
@@ -195,6 +214,9 @@ class Turn:
     meaning: Meaning = field(default_factory=Meaning)
     cost: Cost = field(default_factory=Cost)
     in_cart: list[str] = field(default_factory=list)
+    checker: Checker | None = None
+    explained: bool = False
+    """The person knows why this dish is in the cart."""
     looked: bool = False
     """The model searched, so it has something to say about food."""
     code_told: bool = False
@@ -222,10 +244,21 @@ class Turn:
         part["text"] += sentence
         self.out.put_nowait({"type": "text-delta", "id": "text", "delta": sentence})
 
+    @property
+    def sayings(self) -> Sayings:
+        return self.genie.sayings[self.chat.memory.language]
+
+    @property
+    def says(self) -> dict[str, str]:
+        return self.sayings.says
+
     def say_line(self, line: str, **values: Any) -> None:
-        lines = self.genie.lines
-        ways = lines.says_in_turns.get(line) or [lines.says[line]]
+        ways = self.sayings.says_in_turns.get(line) or [self.says[line]]
         self.say(ways[len(self.chat.messages) // 2 % len(ways)].format(**values))
+
+    def suggest(self, *ideas: str) -> None:
+        """What is likely to come next, one tap away."""
+        self.show("next", [self.sayings.chips.get(i, i) for i in ideas])
 
     def card(self, dish_id: str) -> DishView:
         """A dish as the person sees it, also if no tool returned it in this turn."""
@@ -300,6 +333,7 @@ class Turn:
         if tool == "add_to_cart":
             # Dropping what is in the cart needs a yes, which only code may read.
             arguments.pop("start_new_cart", None)
+            why = str(arguments.pop("why", ""))
             if no := self._not_what_was_asked(arguments):
                 return no
             arguments["dish_id"] = str(arguments["dish_id"]).strip().upper()
@@ -314,6 +348,7 @@ class Turn:
             if good:
                 self.cart_changed = True
                 memory.open = None
+                self._explain(why)
             elif answer["error"] == "OTHER_RESTAURANT":
                 await self.ask_for_new_cart(Open(kind="new_cart", dish=arguments))
                 return "The app now asks the person if the old cart may go. Stop here."
@@ -321,6 +356,15 @@ class Turn:
         if tool == "search_restaurants":
             self._remember_found(answer)
         return _short(answer)
+
+    def _explain(self, why: str) -> None:
+        """The reason came together with the dish, so the model is not asked a second time."""
+        if self.checker is None:
+            return
+        self.checker.cart_changed = self.checker.no_questions = True
+        for sentence in [*self.checker.add(why), *self.checker.rest()]:
+            self.say(sentence)
+            self.explained = True
 
     def _swap_the_same_food(self, arguments: dict[str, Any]) -> None:
         """A regular pav bhaji instead of the combo, not on top of it, unless both were wanted."""
@@ -381,7 +425,7 @@ class Turn:
 
     async def ask_for_new_cart(self, waiting: Open) -> None:
         cart, _ = await self.use("view_cart", quiet=True)
-        text = self.genie.lines.says["ask_new_cart"].format(old=cart["restaurant"] or "")
+        text = self.says["ask_new_cart"].format(old=cart["restaurant"] or "")
         self.ask_yes_or_no(text, waiting)
 
     def ask_yes_or_no(self, question: str, waiting: Open) -> None:
@@ -484,7 +528,7 @@ class Turn:
             memory.open = None
             self.show("order", {"order_id": order["order_id"]})
             self.say_line("changed" if waiting.changes else "placed")
-            self.show("next", ["Start cooking now", "Change my order", "Cancel my order"])
+            self.suggest("Start cooking now", "Change my order", "Cancel my order")
         elif waiting.total and order["error"].endswith("_CONFIRMATION_REQUIRED"):
             why = " ".join(waiting.why) or order["message"]
             # A new id: the button of the bill can not answer this second question.
@@ -548,6 +592,7 @@ class Turn:
         self.in_cart = [x["dish_id"] for x in cart["lines"]]
         situation: dict[str, Any] = {
             "time": datetime.now(INDIA).strftime("%A %H:%M"),
+            "answer_in": NAME[memory.language],
             "city": self.chat.rules.city,
             "budget": cart["budget"],
             "cart": {
@@ -586,6 +631,7 @@ class Turn:
             answer, _ = first[0]
             self._remember_found(answer)
             self.not_there = self.near
+            self.really_there = not self.near and bool(self.found)
             situation["first_look"] = _clean(answer)
         self._say_how_it_is_made(situation)
         return situation
@@ -670,10 +716,14 @@ class Turn:
             claims=self.counter.words.claims,
             said_before=sentences(answers[-REPEATS:]),
         )
+        checker.really_there = self.really_there
+        self.checker = checker
         careful = needs_care(said, self.counter.words, answers)
         output: list[Any] = [str]
         if not asked_before:
             output.append(ToolOutput(Question, name="ask_one_question"))
+        if self._asks_for_an_unknown_restaurant():
+            return
         prompt = f"<twiggy>{json.dumps(situation, ensure_ascii=False)}</twiggy>\n{said}"
         question: Question | None = None
         for left in reversed(range(ATTEMPTS)):
@@ -697,6 +747,17 @@ class Turn:
                     return
         await self._round_off(checker, question)
 
+    def _asks_for_an_unknown_restaurant(self) -> bool:
+        """ "Spice House 7" does not exist. Offers real ones: similar names, then the best."""
+        m, rules = self.meaning, self.chat.rules
+        if not m.similar_restaurants or m.restaurants or m.foods or m.cuisines:
+            return False
+        options = self.offers.places(first={r.id for r in m.similar_restaurants})
+        question = self.says["no_such_restaurant"].format(city=rules.city)
+        self.show("ask", {"question": question, "yes": None, "options": options})
+        self.chat.memory.asked = True
+        return True
+
     async def _listen(
         self, prompt: str, output: list[Any], checker: Checker, *, careful: bool
     ) -> Question | None:
@@ -708,6 +769,8 @@ class Turn:
         calls: dict[str, str] = {}
         answered = 0
         wants_food = bool(self.meaning.foods or self.meaning.cuisines)
+        # "A dosa and a gulab jamun" may take the model two steps.
+        several = bool(set(self.do.text.casefold().split()) & self.counter.words.as_well)
         try:
             with capture_run_messages() as messages:
                 async with agent.run_stream_events(  # type: ignore[var-annotated]
@@ -734,6 +797,9 @@ class Turn:
                         ):
                             piece = event.delta.content_delta
                         elif isinstance(event, FunctionToolCallEvent):
+                            if answered == len(calls):  # The next step of the model.
+                                calls.clear()
+                                answered = 0
                             calls[event.tool_call_id] = event.part.tool_name
                         elif isinstance(event, FunctionToolResultEvent):
                             answered += 1
@@ -744,7 +810,8 @@ class Turn:
                         for sentence in checker.add(piece):
                             self.say(sentence)
                         done = answered == len(calls) and self._all_told(calls)
-                        if self.code_told and done and not (wants_food and "ask" not in self.parts):
+                        told = self.code_told and not (wants_food and "ask" not in self.parts)
+                        if calls and done and (told or (self.explained and not several)):
                             break  # Another call would only cost a second to say nothing.
             for sentence in checker.rest():
                 self.say(sentence)
@@ -760,7 +827,7 @@ class Turn:
             self.say(checker.repeated[0])
         if self.cart_changed and ("ask" in self.parts or "form" in self.parts):
             # One question at a time. The bill can wait.
-            self.show("next", ["Show my bill"])
+            self.suggest("Show my bill")
         elif question and not self.cart_changed:
             await self._ask(question)
         elif self.cart_changed:
@@ -820,7 +887,7 @@ class Turn:
             self.say_line("nothing")
         else:
             self.say_line("resting")
-            question = self.genie.lines.says["which"]
+            question = self.says["which"]
             self.show("ask", {"question": question, "yes": None, "options": self._starters()})
 
     def _count(self, messages: list[ModelMessage]) -> None:
@@ -843,6 +910,13 @@ class Turn:
         started = time.perf_counter()
         try:
             await self._answer()
+            if "next" not in self.parts and "ask" not in self.parts:
+                if "bill" in self.parts:
+                    self.suggest("Make it two", "Something cheaper", "Less spicy")
+                elif "dishes" in self.parts:
+                    self.suggest("Cheaper", "Faster", "Something else")
+            if self.chat.memory.language is not Language.ENGLISH:
+                self.show("language", self.chat.memory.language)
         except ToolFailed:
             log.exception("Genie could not finish")
             self.say("Something broke in my kitchen. Nothing was ordered. Please try again.")
@@ -850,6 +924,9 @@ class Turn:
 
     async def _answer(self) -> None:
         do, waiting, words = self.do, self.chat.memory.open, self.counter.words
+        if do.text:
+            memory = self.chat.memory
+            memory.language = language_of(do.text, words, memory.language)
         if do.answer is not None:
             await self._button(do.answer, waiting)
             return
@@ -1027,6 +1104,7 @@ class Genie:
         self.engine = engine
         self._mcp = mcp
         self.lines = load_lines()
+        self.sayings = load_sayings(self.lines)
         self.per_day = settings.genie_messages_per_day
         self.agent: Agent[Turn, Any] | None = None
         self._google = google_brains(settings)
@@ -1152,7 +1230,16 @@ def _in_short(problem: BaseException) -> str:
 def _slim(schema: dict[str, Any]) -> dict[str, Any]:
     """Without what the app decides: a model that cannot see an argument cannot misuse it."""
     fields = {k: v for k, v in schema["properties"].items() if k != "start_new_cart"}
-    return {**schema, "properties": fields}
+    if "start_new_cart" not in schema["properties"]:
+        return {**schema, "properties": fields}
+    why = {
+        "type": "string",
+        "description": "One warm sentence for the person: why this dish fits what they want. In "
+        "their language, with the id in brackets in place of the name. The app shows it above "
+        "the bill, so write nothing after this call",
+    }
+    needed = [*schema.get("required", []), "why"]
+    return {**schema, "properties": {**fields, "why": why}, "required": needed}
 
 
 def _clean(answer: Any) -> Any:

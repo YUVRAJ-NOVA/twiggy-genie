@@ -71,6 +71,9 @@ export type Form = z.infer<typeof formSchema>;
 const PAGES = ["me", "orders", "assistants", "changes", "help", "password", "sign_out", "delete_account"] as const;
 export type Page = (typeof PAGES)[number];
 
+const LANGUAGES = ["en", "hinglish", "hi"] as const;
+export type Language = (typeof LANGUAGES)[number];
+
 /** Everything that Genie can put on the page. Anything else in a stream is refused. */
 export const dataSchemas = {
   steps: z.array(stepSchema),
@@ -83,6 +86,8 @@ export const dataSchemas = {
   page: z.object({ page: z.enum(PAGES) }),
   restaurants: z.array(z.object({ name: z.string(), cuisine: z.string(), rating: z.number(), dishes: z.number() })),
   next: z.array(z.string()),
+  // Missing means English.
+  language: z.enum(LANGUAGES),
   // The message before this one had a secret in it.
   hidden: z.boolean(),
 };

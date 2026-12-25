@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from rapidfuzz import fuzz, process
 
 from twiggy.assistant_views import DishView
+from twiggy.language import in_english_letters
 from twiggy.understand import Claims, Words
 
 _DISH = re.compile(r"[\[(]*\b(D\d{4})\b[\])]*", re.IGNORECASE)
@@ -24,13 +25,21 @@ _COUNTED = re.compile(r"\b(\d{1,5})\s+(?:restaurants?|kitchens?|dishes)\b", re.I
 _NOT = re.compile(
     r"\b(?:not|never|cannot|no|nahi|if|when|after|until)\b|n['\u2019]t\b", re.IGNORECASE
 )
+_PARTS = re.compile(r"[,;:]|\b(?:but|and|so|par|aur|lekin)\b", re.IGNORECASE)
+# "We do not have any jain dishes", but not "there is no discount".
+MISSING = re.compile(
+    r"\b(?:(?:do|could|can) ?(?:not|n['\u2019]t) (?:have|find|see) any"
+    r"|(?:there (?:are|is)|we have) (?:no|nothing))\b(?:\W+\w+){0,4}?\W+"
+    r"(?:dish|dishes|foods?|options?|restaurants?|kitchens?|available|open|right now)\b",
+    re.IGNORECASE,
+)
 LONGEST_COMMAND = 12
 _SKIN = re.compile("[\ufe0f\U0001f3fb-\U0001f3ff]")
 
 
 def read_answer(said: str, words: Words, question: str = "order") -> bool | None:
     """True or False only if the message is nothing but a yes or a no to this kind of question."""
-    tokens = _tokens(said)
+    tokens = _tokens(said, words)
     if not tokens or any(t not in words.answers for t in tokens):
         return None
     if any(t in words.no for t in tokens):
@@ -48,13 +57,13 @@ def read_answer(said: str, words: Words, question: str = "order") -> bool | None
 
 def only_polite(said: str, words: Words) -> bool:
     """Such as "looks good": friendly, but too vague to spend money on."""
-    tokens = _tokens(said)
+    tokens = _tokens(said, words)
     return bool(tokens) and all(t in words.around_an_answer for t in tokens)
 
 
 def read_command(said: str, words: Words) -> str | None:
     """The name of a command, only if the message is nothing else."""
-    tokens = [t for t in _tokens(said) if t != "?"]
+    tokens = [t for t in _tokens(said, words) if t != "?"]
     if len(tokens) > LONGEST_COMMAND:
         return None
     return words.command_of.get(words.core(tokens)) or words.command_of.get(
@@ -73,7 +82,10 @@ def _spelled(token: str, words: Words) -> str:
 def read_quantity(said: str, words: Words) -> int | None:
     """ "Make it 1000" or "I said two". Nothing if the message is about anything else as well."""
     numbers = []
-    for t in _tokens(said):
+    # "Do" is two in Hindi, but it is also a part of many other words.
+    if re.fullmatch(r"(?:nahi )?do (?:kar ?do|karo|chahiye)", " ".join(_tokens(said, words))):
+        return 2
+    for t in _tokens(said, words):
         if t.isdecimal() and len(t) <= 6:
             numbers.append(int(t))
         elif t in words.numbers:
@@ -83,7 +95,8 @@ def read_quantity(said: str, words: Words) -> int | None:
     return numbers[0] if len(numbers) == 1 and numbers[0] > 0 else None
 
 
-def _tokens(said: str) -> list[str]:
+def _tokens(said: str, words: Words) -> list[str]:
+    said = in_english_letters(said, words)
     return [t.casefold() for t in _WORD.findall(_SKIN.sub("", said.replace("'", "")))]
 
 
@@ -112,6 +125,8 @@ class Checker:
     said_before: Collection[str] = ()
     """Sentences of the last answers. Nobody wants to hear the same line twice."""
     mentioned: list[str] = field(default_factory=list)
+    really_there: bool = False
+    """The first search found what was asked for, so nobody may say that there is none."""
     dropped: list[str] = field(default_factory=list)
     repeated: list[str] = field(default_factory=list)
     _waiting: str = ""
@@ -157,10 +172,18 @@ class Checker:
         counted = {int(n) for n in _COUNTED.findall(sentence)}
         if (amounts(sentence) | counted) - set(self.known_amounts) or _VAGUE.search(sentence):
             return False
-        if self.claims is None or _NOT.search(sentence):
+        if self.really_there and MISSING.search(sentence):
+            return False
+        if self.claims is None:
             return True
         forbidden = [*self.claims.done, *([] if self.cart_changed else self.claims.cart)]
-        return not any(re.search(c, sentence, re.IGNORECASE) for c in forbidden)
+        # Part by part: "I have saved it, but nobody is open" has a "no" and is still a claim.
+        return not any(
+            re.search(c, part, re.IGNORECASE)
+            for part in _PARTS.split(sentence)
+            if not _NOT.search(part)
+            for c in forbidden
+        )
 
     def _name(self, dish_id: str) -> str:
         """Without the size and the price, which the card below shows."""

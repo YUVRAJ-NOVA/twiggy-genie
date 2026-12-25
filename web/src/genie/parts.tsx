@@ -11,7 +11,7 @@ import { Scooter } from "@/order/scooter";
 import { SlideToOrder } from "@/order/slide";
 import { STATUS } from "@/order/words";
 import { ChoiceIcon } from "./account";
-import type { Card, ChatBill, GenieMessage, Question, Said, Step } from "./api";
+import type { Card, ChatBill, GenieMessage, Language, Question, Said, Step } from "./api";
 
 const pop = { type: "spring", stiffness: 420, damping: 28 } as const;
 
@@ -150,7 +150,10 @@ export function Bill({ bill, uid, live, busy, onSay }: { bill: ChatBill; uid: st
   );
 }
 
-export function Ask({ ask, uid, live, onSay }: { ask: Question; uid: string; live: boolean; onSay: (said: Said, shown: string) => void }) {
+const NO_YES: Record<Language, [string, string]> = { en: ["No", "Yes"], hinglish: ["Nahi", "Haan"], hi: ["नहीं", "हाँ"] };
+
+export function Ask({ ask, uid, live, language, onSay }: { ask: Question; language: Language; uid: string; live: boolean; onSay: (said: Said, shown: string) => void }) {
+  const [no, yes] = NO_YES[language];
   const button = "focus-ring min-h-13 cursor-pointer rounded-2xl px-4 font-display text-lg leading-tight font-semibold transition-transform active:scale-[.97] disabled:cursor-default disabled:opacity-60";
   return (
     <div>
@@ -158,8 +161,8 @@ export function Ask({ ask, uid, live, onSay }: { ask: Question; uid: string; liv
       {ask.yes ? (
         live && (
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => onSay({ answer: false, question: ask.yes! }, "No")} className={`${button} border-2 border-white/60 text-white`}>No</button>
-            <button type="button" onClick={() => onSay({ answer: true, question: ask.yes! }, "Yes")} className={`${button} bg-[#ffc72c] text-coal`}>Yes</button>
+            <button type="button" onClick={() => onSay({ answer: false, question: ask.yes! }, no)} className={`${button} border-2 border-white/60 text-white`}>{no}</button>
+            <button type="button" onClick={() => onSay({ answer: true, question: ask.yes! }, yes)} className={`${button} bg-[#ffc72c] text-coal`}>{yes}</button>
           </div>
         )
       ) : (

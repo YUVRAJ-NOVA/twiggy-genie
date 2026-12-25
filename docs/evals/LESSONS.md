@@ -9,3 +9,9 @@
 **An upset person waited 77 seconds.** Messages from upset people go to a larger model. Three of those were busy, one after the other. Now only one large model gets a try, for 10 seconds at most, and a model that was too slow is left alone for 3 minutes.
 
 **"Is it healthy?" got a friendly guess.** Fruit custard was called a light choice. Now the model reads how each food is made, and a search for "healthy" leaves out what is fried or sweet.
+
+**The first run had 39 of 40, and the judge was too kind.** We read every answer. For "jain food, gluten free" in Chennai, Genie said "we do not have any Jain dishes" and showed a jain salad next to it. The judge had passed that. Now code drops a "we do not have any" while the search has results, and the judge fails it.
+
+**A restaurant that does not exist.** "Order from Spice House 7" was the one failure: Genie asked "did you mean one of these?" and then showed "Dinner in 30 minutes". Now code answers it, with real restaurants that are open in this city, similar names first.
+
+**8 seconds for an answer.** An order needed two calls to the model: one to choose the dish, and one only to say why. Now the reason comes together with the choice.

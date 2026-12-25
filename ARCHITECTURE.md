@@ -55,6 +55,12 @@ code makes the bill and shows it. Stop.
 
 **In another city the food comes along.** The cart of the old city is emptied, and the same food from a kitchen in the new city becomes a new bill.
 
+**One language in, the same language out.** Code sees if someone writes English, Hinglish or Hindi; short words such as "ok" change nothing. The model is told which one to use. All sentences that come from code exist in all three, and a test fails if one is missing or has other blanks to fill. Hindi letters are turned into English ones before the word lists are used, so "हाँ कर दो" and "haan kar do" are the same yes.
+
+**A spoken yes is an ordinary yes.** The browser turns speech into words, and these go through the same door as typed ones. So voice has no rules of its own: it needs the bill first, and a second yes above ₹2,000. Genie listens only after it has finished speaking, so it cannot hear its own "shall I order?". After two silences the microphone goes off.
+
+**The reason comes with the dish.** `add_to_cart` has an extra field for Genie's model: one sentence that says why. Before, the model needed a second call only to write that sentence. The sentence passes the same honesty check.
+
 **Upset people get the better model.** A small model is enough for "dosa under 200". Someone who swears, corrects Genie ("no, I said...") or writes a long wish gets a larger one that thinks longer (`brains.py`). Each model has its own free limit. One that has reached it, or was too slow, rests, and the next takes over. Nobody waits longer than 8 to 10 seconds for one model.
 
 **What nobody makes now is not replaced in silence.** If no open kitchen has paneer biryani, code refuses to put kadai paneer into the cart. Genie has to say so and wait.

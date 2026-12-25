@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from twiggy.accounts import Person
 from twiggy.dataset import Allergen
 from twiggy.db import user_scope
+from twiggy.language import Language
 from twiggy.private import Read
 from twiggy.safety import Diet, Rules
 from twiggy.tables import ChatMessageRow, ChatRow, UserRow
@@ -52,6 +53,7 @@ class Open(BaseModel):
 
 
 class Memory(BaseModel):
+    language: Language = Language.ENGLISH
     open: Open | None = None
     avoid: list[Allergen] = []
     """Allergies mentioned in this chat, on top of the saved ones."""
