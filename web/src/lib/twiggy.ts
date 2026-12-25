@@ -6,7 +6,12 @@ import { getAuth } from "@/auth/server";
 import { HOME_HEADER } from "@/kitchen/api";
 
 // 127.0.0.1 instead of "localhost": Windows may try IPv6 first and wait.
-export const BACKEND_URL = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
+const BACKEND_URL = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
+/** The address may have a folder of its own, so a path is added to it and never replaces it. */
+export const backend = (path: string) => new URL(path.replace(/^\//, ""), BACKEND_URL.replace(/\/?$/, "/"));
+
+// After a quiet hour the server and the database have to wake up first.
+const LONGEST_WAIT = 20_000;
 const LARGEST_BODY = 10_000;
 
 export const say = (status: number, detail: string) => Response.json({ detail }, { status });
@@ -15,7 +20,7 @@ type Options = { stream?: boolean };
 
 /** Passes a browser request to the backend, so its address never reaches the browser. */
 export async function askBackend(path: string, request: Request, headers: HeadersInit = {}, { stream }: Options = {}): Promise<Response> {
-  const url = new URL(path, BACKEND_URL);
+  const url = backend(path);
   url.search = new URL(request.url).search;
   const home = request.headers.get(HOME_HEADER);
   const body = ["GET", "HEAD", "DELETE"].includes(request.method) ? undefined : await request.text();
@@ -27,7 +32,7 @@ export async function askBackend(path: string, request: Request, headers: Header
       headers: { ...(body ? { "content-type": "application/json" } : {}), ...(home ? { [HOME_HEADER]: home } : {}), ...headers },
       cache: "no-store",
       // A stream ends when the browser leaves. Everything else must answer soon.
-      signal: stream ? request.signal : AbortSignal.timeout(6000),
+      signal: stream ? request.signal : AbortSignal.timeout(LONGEST_WAIT),
     });
     return new Response(answer.status === 204 ? null : answer.body, {
       status: answer.status,

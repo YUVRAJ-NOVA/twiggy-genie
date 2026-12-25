@@ -1,5 +1,6 @@
 """The MCP server, used the way a real assistant uses it: over HTTP, with a key."""
 
+import asyncio
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -383,12 +384,11 @@ async def test_the_website_hears_what_the_assistant_does(
 ) -> None:
     token = await test_user(client)
     person = await app.state.keeper.let_in(token)
-    with app.state.bell.listen(person.id) as rang:
-        async with connect(token) as genie:
-            await genie.ask("view_cart")
-            assert not rang.is_set()
-            await genie.ask("add_to_cart", dish_id=CHEAP.id)
-            assert rang.is_set()
+    async with app.state.bell.listen(person.id) as rang, connect(token) as genie:
+        await genie.ask("view_cart")
+        assert not rang.is_set()
+        await genie.ask("add_to_cart", dish_id=CHEAP.id)
+        await asyncio.wait_for(rang.wait(), 5)
 
 
 async def test_an_assistant_that_runs_wild_is_slowed_down(client: httpx.AsyncClient) -> None:

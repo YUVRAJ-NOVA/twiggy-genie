@@ -93,7 +93,7 @@ async function get<T>(path: string, schema: z.ZodType<T>, { home, ...taste }: Ta
   }
   const response = await fetch(`${path}?${query}`, {
     cache: "no-store",
-    signal: AbortSignal.any([AbortSignal.timeout(10_000), ...(signal ? [signal] : [])]),
+    signal: AbortSignal.any([AbortSignal.timeout(25_000), ...(signal ? [signal] : [])]),
     headers: home ? { [HOME_HEADER]: home } : {},
   });
   if (!response.ok) throw new Error(`Kitchen answered ${response.status}`);

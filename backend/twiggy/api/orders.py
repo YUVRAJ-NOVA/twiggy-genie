@@ -3,12 +3,12 @@
 from collections.abc import Callable, Coroutine
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Request, Response
+from fastapi import APIRouter, Path, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field
 
-from twiggy.api.deps import Engine, OpenCounter, SomePerson, rings
+from twiggy.api.deps import Engine, OpenCounter, SomePerson
 from twiggy.orders import (
     ORDER_ID,
     Bill,
@@ -71,7 +71,6 @@ class SaysNo(APIRoute):
 router = APIRouter(
     prefix="/api",
     tags=["orders"],
-    dependencies=[Depends(rings)],
     route_class=SaysNo,
     responses={409: {"model": OrderRefusal}},
 )

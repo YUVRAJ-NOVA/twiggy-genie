@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { BACKEND_URL, say } from "@/lib/twiggy";
+import { backend, say } from "@/lib/twiggy";
 
 const LARGEST_CALL = 100_000;
 // Only what the MCP protocol needs. Cookies stay out: here a key says who is asking.
@@ -15,7 +15,7 @@ async function handle(request: Request) {
   const body = request.method === "POST" ? await request.text() : undefined;
   if (body && body.length > LARGEST_CALL) return say(413, "That is too long.");
   try {
-    const answer = await fetch(new URL("/mcp", BACKEND_URL), {
+    const answer = await fetch(backend("/mcp"), {
       method: request.method,
       headers: only(request.headers, TO_BACKEND, FROM_BROWSER),
       body,

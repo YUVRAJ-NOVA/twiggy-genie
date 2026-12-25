@@ -64,5 +64,5 @@ prepend_sys_path = ["%(here)s"]
 file_template = "%%(year)d%%(month).2d%%(day).2d_%%(slug)s"
 
 [[tool.mypy.overrides]]
-module = "indic_transliteration.*"
+module = ["asyncpg.*", "indic_transliteration.*"]
 ignore_missing_imports = true

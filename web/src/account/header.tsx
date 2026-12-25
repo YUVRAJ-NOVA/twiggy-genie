@@ -18,16 +18,17 @@ export function Header() {
 
   return (
     <header className="relative z-10 flex items-center justify-between gap-3 px-4 pt-3 sm:px-8 sm:pt-5">
-      <Link href="/" className="focus-ring rounded-xl font-modak text-4xl leading-none sm:text-5xl">
-        Genie
+      <Link href="/" className="focus-ring rounded-xl font-modak leading-none">
+        <span className="block pl-0.5 text-lg leading-[.8] sm:text-2xl sm:leading-[.8]">Twiggy </span>
+        <span className="block text-4xl leading-[.85] sm:text-5xl sm:leading-[.85]">Genie</span>
       </Link>
-      <div className="flex items-center gap-2 font-display font-semibold">
-        <label>
+      <div className="flex min-w-0 items-center gap-2 font-display font-semibold">
+        <label className="min-w-0">
           <span className="sr-only">City</span>
           <select
             value={city}
             onChange={(e) => chooseCity(e.target.value)}
-            className="focus-ring min-h-11 cursor-pointer rounded-full bg-white px-4 text-coal"
+            className="focus-ring min-h-11 w-full cursor-pointer rounded-full bg-white px-3 text-ellipsis text-coal min-[360px]:px-4"
           >
             {(cities.data ?? [city]).map((c) => (
               <option key={c}>{c}</option>

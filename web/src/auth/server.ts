@@ -13,8 +13,15 @@ function required(name: string): string {
 /** Neon writes "require", but means what the driver calls "verify-full": check who answers. */
 const databaseUrl = () => required("TWIGGY_DATABASE_URL").replace(/^["']|["']$/g, "").replace("sslmode=require", "sslmode=verify-full");
 
+/** Vercel gives only the name of the website, such as "twiggy-genie.vercel.app". */
+function ownAddress(): string {
+  const { TWIGGY_WEB_URL, VERCEL_PROJECT_PRODUCTION_URL } = process.env;
+  if (TWIGGY_WEB_URL) return TWIGGY_WEB_URL;
+  return VERCEL_PROJECT_PRODUCTION_URL ? `https://${VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000";
+}
+
 function create() {
-  const site = process.env.TWIGGY_WEB_URL ?? "http://localhost:3000";
+  const site = ownAddress();
   return betterAuth({
     ...authOptions,
     baseURL: site,

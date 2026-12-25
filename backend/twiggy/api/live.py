@@ -13,6 +13,6 @@ router = APIRouter(prefix="/api", tags=["orders"])
 async def live(
     engine: Engine, counter: OpenCounter, person: SomePerson, bell: TheBell
 ) -> AsyncIterable[News]:
-    """Stays open and sends the current orders whenever they, or the cart, change."""
+    """Stays open and sends the current orders at every change, of this person's cart too."""
     async for item in news(engine, counter, person, bell):
         yield item

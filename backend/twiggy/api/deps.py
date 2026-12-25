@@ -1,6 +1,5 @@
 """Things every endpoint needs."""
 
-from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, Request
@@ -94,10 +93,3 @@ def get_bell(request: Request) -> Bell:
 
 
 TheBell = Annotated[Bell, Depends(get_bell)]
-
-
-async def rings(request: Request, person: SomePerson, bell: TheBell) -> AsyncIterator[None]:
-    """After a change, every open page of this person hears about it."""
-    yield
-    if request.method != "GET":
-        bell.ring(person.id)

@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 
 from twiggy.accounts import (
@@ -21,10 +21,10 @@ from twiggy.accounts import (
     list_tokens,
     read_profile,
 )
-from twiggy.api.deps import Engine, OpenCounter, SomePerson, WebsitePerson, known_city, rings
+from twiggy.api.deps import Engine, OpenCounter, SomePerson, WebsitePerson, known_city
 from twiggy.delivery import Point
 
-router = APIRouter(prefix="/api", tags=["me"], dependencies=[Depends(rings)])
+router = APIRouter(prefix="/api", tags=["me"])
 
 
 @router.get("/me")

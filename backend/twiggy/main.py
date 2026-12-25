@@ -22,16 +22,15 @@ from twiggy.settings import get_settings
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    engine = create_engine(get_settings())
+    settings = get_settings()
+    engine = create_engine(settings)
     app.state.engine = engine
     app.state.keeper = DoorKeeper(engine)
-    app.state.bell = Bell()
+    app.state.bell = Bell(settings)
     app.state.limiter = MovingWindowRateLimiter(MemoryStorage())
     app.state.kitchen = Kitchen(engine)
-    services = Services(
-        engine, app.state.keeper, app.state.kitchen, app.state.bell, app.state.limiter
-    )
-    mcp = build_mcp(services, get_settings().web_url)
+    services = Services(engine, app.state.keeper, app.state.kitchen, app.state.limiter)
+    mcp = build_mcp(services, settings.web_url)
     app.state.mcp = mcp_app(mcp)
     try:
         # Load the menu now: a missing or damaged database stops the server from starting.

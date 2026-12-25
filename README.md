@@ -118,11 +118,31 @@ An order waits 3 minutes before the kitchen starts. Holding it stretches this to
 
 Payments are simulated as well. No bank or card is involved; the ledger shows what would be paid and refunded.
 
+## Put it online
+
+The website and the backend run together on [Vercel](https://vercel.com), on its free plan for personal projects. `vercel.json` describes both. Only the website has a public address; it passes `/mcp` and `/api/eval/token` on to the backend.
+
+1. Sign in to Vercel with GitHub, choose **Add New, Project** and import this repository. Leave the Root Directory at the top folder.
+2. Open **Environment Variables** and add `TWIGGY_DATABASE_URL` and `TWIGGY_AUTH_SECRET` with the values from your `.env` file. Both lines can be pasted into the first field at once. The address of the website and the safe public mode are set by themselves.
+3. Press **Deploy**.
+4. Test it like a stranger, from your own computer:
+
+```bash
+pnpm check:live https://your-project.vercel.app
+```
+
+It asks for a test token, connects to `/mcp`, places an order and cancels it.
+
+From then on, every push to `main` goes online by itself. Each deployment first updates the tables and compares the menu; if that fails, the old version stays online.
+
+After a quiet time the server sleeps, so the first request can take a few seconds.
+
 ## Check it
 
 ```bash
 pnpm data:check      # reads the dataset and reports what is in it
 pnpm check           # code style, types, tests and website build
+pnpm check:live <address>   # orders like an AI assistant on the real website
 pnpm check:neon      # the database tests once more, on your real Neon database (slower)
 ```
 

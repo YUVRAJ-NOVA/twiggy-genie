@@ -16,7 +16,6 @@ export function Connect({ made, onClose }: { made: NewKey; onClose: () => void }
     queryKey: ["keys", id],
     queryFn: getKeys,
     select: (keys) => !!keys.find((k) => k.id === made.id)?.last_used_at,
-    refetchInterval: (query) => (query.state.data?.find((k) => k.id === made.id)?.last_used_at ? false : 3000),
   });
   const { link, paste, where } = (ASSISTANTS[made.name] ?? ASSISTANTS.Other)(`${window.location.origin}/mcp`, made.token);
 

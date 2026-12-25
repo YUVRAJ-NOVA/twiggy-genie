@@ -51,7 +51,7 @@ const orderSchema = z.object({
 });
 export type Order = z.infer<typeof orderSchema>;
 
-export const newsSchema = z.object({ orders: z.array(orderSchema), cart_changed: z.boolean() });
+export const newsSchema = z.object({ orders: z.array(orderSchema), changed: z.boolean() });
 
 const refusalSchema = z.object({ reason: z.string(), detail: z.string(), order: orderSchema.nullable() });
 export type NoOrder = z.infer<typeof refusalSchema>;

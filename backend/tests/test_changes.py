@@ -16,6 +16,7 @@ from twiggy.accounts import Person
 from twiggy.db import session_scope, user_scope
 from twiggy.live import LOOK_AGAIN, Bell, news
 from twiggy.main import app
+from twiggy.settings import get_settings
 
 pytestmark = pytest.mark.anyio
 
@@ -377,7 +378,7 @@ async def test_an_open_page_hears_about_everything(
     waiting = asyncio.create_task(hear())
     await asyncio.sleep(0.05)
     await ravi.put(CHEAP)
-    assert (await waiting).cart_changed
+    assert (await waiting).changed
 
     waiting = asyncio.create_task(hear())
     await asyncio.sleep(0.05)
@@ -400,15 +401,51 @@ async def test_the_stream_wakes_up_for_the_next_status(
     status = [(await anext(source)).orders[0].status.value]
     while status[-1] != "PREPARING":
         news_item = await asyncio.wait_for(anext(source), LOOK_AGAIN)
-        assert not news_item.cart_changed
+        assert not news_item.changed
         status.append(news_item.orders[0].status.value)
     assert status == ["ACCEPTED", "PREPARING"], "one message for each step, no polling in between"
 
 
 async def test_closing_the_page_forgets_the_listener(ravi: Shopper, engine: AsyncEngine) -> None:
-    bell = Bell()
+    bell = Bell(get_settings())
     source = news(engine, await app.state.kitchen.open(), await who(ravi), bell)
     await anext(source)
     assert len(bell._listening) == 1
     await source.aclose()
     assert bell._listening == {}
+
+
+async def test_a_change_made_by_another_server_is_heard(
+    ravi: Shopper, stream: tuple[Any, Person], engine: AsyncEngine
+) -> None:
+    """Nothing in this process is told. Only Postgres knows."""
+    source, person = stream
+    await anext(source)
+    waiting = asyncio.create_task(anext(source))
+    await asyncio.sleep(0.05)
+    async with session_scope(engine) as elsewhere:
+        await elsewhere.execute(text("INSERT INTO carts (user_id) VALUES (:id)"), {"id": person.id})
+        await asyncio.sleep(0.2)
+        assert not waiting.done(), "not before it is saved"
+    assert (await asyncio.wait_for(waiting, 5)).changed
+
+
+async def test_a_page_survives_a_database_that_fell_asleep(
+    ravi: Shopper, stream: tuple[Any, Person], engine: AsyncEngine
+) -> None:
+    source, _ = stream
+    await anext(source)
+    waiting = asyncio.create_task(anext(source))
+    await asyncio.sleep(0.05)
+    async with session_scope(engine) as session:
+        await session.execute(
+            text(
+                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                "WHERE query LIKE 'LISTEN%' AND datname = current_database()"
+            )
+        )
+    await asyncio.wait_for(waiting, 5)
+    waiting = asyncio.create_task(anext(source))
+    await asyncio.sleep(0.05)
+    await ravi.put(CHEAP)
+    assert (await asyncio.wait_for(waiting, 5)).changed, "the wire was repaired"

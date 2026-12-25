@@ -2,11 +2,11 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, HTTPException, Path
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from twiggy.api.deps import Engine, OpenCounter, SomePerson, rings
+from twiggy.api.deps import Engine, OpenCounter, SomePerson
 from twiggy.carts import (
     DISH_ID,
     Cart,
@@ -21,7 +21,7 @@ from twiggy.carts import (
 from twiggy.dataset import Allergen
 from twiggy.safety import Diet
 
-router = APIRouter(prefix="/api/cart", tags=["cart"], dependencies=[Depends(rings)])
+router = APIRouter(prefix="/api/cart", tags=["cart"])
 
 DishId = Annotated[str, Field(pattern=DISH_ID)]
 RestaurantId = Annotated[str, Field(pattern=r"^R[0-9]{3}$")]

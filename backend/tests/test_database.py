@@ -169,8 +169,8 @@ async def test_a_connection_that_died_while_resting_is_replaced(
     other = create_engine(database)
     async with session_scope(other) as session:
         await session.execute(text("SELECT pg_terminate_backend(:pid)"), {"pid": asleep})
-    clock = time.monotonic
-    monkeypatch.setattr("twiggy.db.time.monotonic", lambda: clock() + 60)
+    clock = time.time
+    monkeypatch.setattr("twiggy.db.time.time", lambda: clock() + 60)
     async with session_scope(engine) as session:
         assert await session.scalar(text("SELECT pg_backend_pid()")) != asleep
     monkeypatch.undo()

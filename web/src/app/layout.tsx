@@ -7,7 +7,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: "Genie: food that knows what you can't have",
+  title: "Twiggy Genie: food that knows what you can't have",
   description: "Pick your heat, ban what you can't eat, and spin the thali. Every dish is checked first.",
 };
 

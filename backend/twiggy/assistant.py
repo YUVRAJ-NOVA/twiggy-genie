@@ -63,7 +63,6 @@ from twiggy.carts import (
 from twiggy.dataset import Allergen, Restaurant
 from twiggy.db import PersonGone, user_scope
 from twiggy.kitchen import Counter, Kitchen
-from twiggy.live import Bell
 from twiggy.orders import (
     ORDER_ID,
     NoSuchOrder,
@@ -145,7 +144,6 @@ class Services:
     engine: AsyncEngine
     keeper: DoorKeeper
     kitchen: Kitchen
-    bell: Bell
     limiter: MovingWindowRateLimiter
 
 
@@ -313,7 +311,7 @@ class StrictServer(MCPServer):
 
 
 def build_mcp(services: Services, website: str) -> MCPServer:
-    engine, bell = services.engine, services.bell
+    engine = services.engine
     mcp = StrictServer(
         "twiggy",
         title="Twiggy: order food",
@@ -539,23 +537,20 @@ def build_mcp(services: Services, website: str) -> MCPServer:
             *(engine, counter, person, _dish(dish_id), quantity),
             instead_of=_dish(replace_dish_id) if replace_dish_id else None,
         )
+        if change_order_id:
+            await hold(
+                *(engine, counter, person, _order(change_order_id)),
+                replace_cart=start_new_cart,
+            )
+        if also_avoid:
+            await take_extra_care(engine, counter, person, None, also_avoid)
         try:
-            if change_order_id:
-                await hold(
-                    *(engine, counter, person, _order(change_order_id)),
-                    replace_cart=start_new_cart,
-                )
-            if also_avoid:
-                await take_extra_care(engine, counter, person, None, also_avoid)
-            try:
-                return cart_view(await put())
-            except Refused as no:
-                old = no.refusal.restaurant
-                if no.refusal.reason is not No.OTHER_RESTAURANT or not start_new_cart or not old:
-                    raise
-                return cart_view(await put(leaving=old.id))
-        finally:
-            bell.ring(person.id)
+            return cart_view(await put())
+        except Refused as no:
+            old = no.refusal.restaurant
+            if no.refusal.reason is not No.OTHER_RESTAURANT or not start_new_cart or not old:
+                raise
+            return cart_view(await put(leaving=old.id))
 
     @mcp.tool(title="View the cart", annotations=READS)
     @_answers
@@ -639,7 +634,6 @@ def build_mcp(services: Services, website: str) -> MCPServer:
             found = await second_questions(engine, counter, person, confirmation_id)
             approved_total = found[0] if found else None
         order = await place(engine, counter, person, confirmation_id, approved_total)
-        bell.ring(person.id)
         return order_view(order)
 
     async def one_order(counter: Counter, person: Person, order_id: str | None) -> Order:
@@ -682,7 +676,6 @@ def build_mcp(services: Services, website: str) -> MCPServer:
         """
         person, counter = await begin()
         order = await cancel(engine, counter, person, _order(order_id))
-        bell.ring(person.id)
         return order_view(order)
 
     return mcp

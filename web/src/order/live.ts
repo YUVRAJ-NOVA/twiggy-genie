@@ -36,39 +36,63 @@ export const useLive = create<Live>((set) => ({
   track: (tracking) => set({ tracking }),
 }));
 
+const LONG_IDLE = 5 * 60_000;
+const SIGNS_OF_LIFE = ["pointerdown", "keydown", "focus"] as const;
+
 /** Keeps one line to the server open. It tells us about every new status, and about changes that
- * another device or an AI assistant made. */
+ * another device or an AI assistant made. Nobody needs it while the page is out of sight, or when
+ * nothing was touched for minutes and no order is on its way, so then it is closed. The first
+ * thing a new line brings is everything that was missed. */
 export function useNews() {
   const client = useQueryClient();
   const id = auth.useSession().data?.user.id;
   useEffect(() => {
     if (!id) return;
-    let line: EventSource;
+    let line: EventSource | undefined;
+    let touched = Date.now();
     let again: ReturnType<typeof setTimeout>;
     const hear = (event: MessageEvent<string>) => {
       const news = newsSchema.safeParse(JSON.parse(event.data));
       if (!news.success) return console.error(news.error);
-      const { orders, cart_changed } = news.data;
+      const { orders, changed } = news.data;
       useLive.getState().hear(orders);
       const carts = client.getQueriesData<Cart>({ queryKey: ["cart"] }).map(([, cart]) => cart);
       const changing = carts.find((cart) => cart?.changing)?.changing;
       const late = changing && orders.some((o) => o.id === changing.order_id && o.status !== "PLACED" && o.status !== "CANCELLED");
       if (late) useNotice.getState().tell({ text: "Time is up. The kitchen started with your order as it was" });
-      if ((cart_changed || late) && !isSending()) void client.invalidateQueries({ queryKey: ["cart"] });
-      if (cart_changed || late) void client.invalidateQueries({ queryKey: ["orders"] });
+      if ((changed || late) && !isSending()) void client.invalidateQueries({ queryKey: ["cart"] });
+      if (changed || late) for (const what of ["orders", "keys", "history"]) void client.invalidateQueries({ queryKey: [what] });
     };
     // The browser repairs a broken line by itself, but gives up after an error such as 503.
     const connect = () => {
-      line = new EventSource("/api/live");
-      line.onmessage = hear;
-      line.onerror = () => {
-        if (line.readyState === EventSource.CLOSED) again = setTimeout(connect, 5000);
+      const fresh = new EventSource("/api/live");
+      line = fresh;
+      fresh.onmessage = hear;
+      fresh.onerror = () => {
+        if (fresh.readyState === EventSource.CLOSED) again = setTimeout(connect, 5000);
       };
     };
-    connect();
-    return () => {
+    const hangUp = () => {
       clearTimeout(again);
-      line.close();
+      line?.close();
+      line = undefined;
+    };
+    const wake = () => {
+      touched = Date.now();
+      if (!line && !document.hidden) connect();
+    };
+    const look = setInterval(() => {
+      const waiting = useLive.getState().orders.some((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED");
+      if (document.hidden || (!waiting && Date.now() - touched > LONG_IDLE)) hangUp();
+    }, 15_000);
+    wake();
+    document.addEventListener("visibilitychange", wake);
+    for (const sign of SIGNS_OF_LIFE) window.addEventListener(sign, wake);
+    return () => {
+      hangUp();
+      clearInterval(look);
+      document.removeEventListener("visibilitychange", wake);
+      for (const sign of SIGNS_OF_LIFE) window.removeEventListener(sign, wake);
       useLive.setState({ orders: [], tracking: null });
     };
   }, [id, client]);

@@ -62,7 +62,7 @@ export async function ask<T>(path: string, schema: z.ZodType<T>, method = "GET",
     body: body && JSON.stringify(body),
     // One stuck request must not hold up the next ones, and never waits for ever.
     cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(25_000),
   });
   if (!answer.ok) {
     const said = await answer.json().catch(() => ({}));

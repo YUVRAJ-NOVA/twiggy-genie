@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
+import asyncpg
 import certifi
 from sqlalchemy import event, text
 from sqlalchemy.engine import URL, make_url
@@ -38,8 +39,8 @@ def clean_url(raw: str) -> tuple[URL, bool]:
     """Accepts the string exactly as Neon shows it. Returns the address and whether to use TLS.
 
     - The driver takes TLS as an argument, not as "sslmode" inside the address.
-    - "-pooler" hosts share connections between clients, which breaks migrations. This is one
-      long-running server with its own small pool, so it connects directly.
+    - "-pooler" hosts share connections between clients, which breaks migrations and LISTEN. Each
+      server answers many people at once with its own small pool, so it connects directly.
     """
     url = make_url(raw.strip().strip("\"'"))
     host = url.host or ""
@@ -54,16 +55,31 @@ def clean_url(raw: str) -> tuple[URL, bool]:
     return url, tls or host.endswith(".neon.tech")
 
 
-def create_engine(settings: Settings) -> AsyncEngine:
+def _where_and_how(settings: Settings) -> tuple[URL, dict[str, Any]]:
     if settings.database_url is None:
         raise DatabaseNotSet
     url, tls = clean_url(settings.database_url.get_secret_value())
     # This also checks that we are really talking to our own database. The certifi list is used
     # because Windows may not have every root certificate ready.
-    connect_args: dict[str, object] = {
-        "timeout": 20,
-        "ssl": ssl.create_default_context(cafile=certifi.where()) if tls else False,
-    }
+    secure = ssl.create_default_context(cafile=certifi.where()) if tls else False
+    return url, {"timeout": 20, "ssl": secure}
+
+
+async def connect_directly(settings: Settings) -> asyncpg.Connection:
+    """One connection outside the pool, for something that stays open for minutes."""
+    url, how = _where_and_how(settings)
+    return await asyncpg.connect(
+        host=url.query.get("host") or url.host,
+        port=url.port,
+        user=url.username,
+        password=url.password,
+        database=url.database,
+        **how,
+    )
+
+
+def create_engine(settings: Settings) -> AsyncEngine:
+    url, connect_args = _where_and_how(settings)
     engine = create_async_engine(
         url,
         pool_size=5,
@@ -80,15 +96,16 @@ def _test_rested_connections(engine: AsyncEngine, after_seconds: float = 20) -> 
     """Neon sleeps when idle and drops connections, so test one that was not used for a while.
 
     The built-in "pool_pre_ping" does this before every single use. That was 6 of the 13 trips to
-    the database for one look at the cart.
+    the database for one look at the cart. It uses the normal clock, because the other one can
+    stand still while a server is paused.
     """
     pool = engine.sync_engine
 
     def on_checkin(_connection: object, record: Any) -> None:
-        record.info["rests_since"] = time.monotonic()
+        record.info["rests_since"] = time.time()
 
     def on_checkout(connection: Any, record: Any, _proxy: object) -> None:
-        if time.monotonic() - record.info.get("rests_since", time.monotonic()) <= after_seconds:
+        if time.time() - record.info.get("rests_since", time.time()) <= after_seconds:
             return
         try:
             pool.dialect.do_ping(connection)

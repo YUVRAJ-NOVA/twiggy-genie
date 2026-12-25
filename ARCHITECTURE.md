@@ -49,7 +49,11 @@ AI assistant ----> /mcp ------^                                             ^
 
 **A new allergy also looks at orders on the way.** If someone adds an allergy after ordering, the order turns red and says which dish is not safe. Holding it leaves that dish out.
 
-**Changes arrive without a refresh.** Each open page keeps one line to the server (Server-Sent Events). It speaks at every new status, and when another device or an assistant changes a cart or an order. In between it sleeps, so nobody polls the database. With several servers, a page with an open order also looks for itself every 20 seconds.
+**Changes arrive without a refresh, on any number of servers.** Each open page keeps one line to the server (Server-Sent Events). It speaks at every new status, and when another device or an assistant changes a cart, an order, a key or the profile. The assistant may have talked to a different server than the page. So the news comes from Postgres: a trigger sends the person's id with `NOTIFY` once the change is saved, and every server that has a page open listens. No code path can forget to ring. The line closes when the page is out of sight, or untouched for 5 minutes with no order on its way, and the first message of a new line catches up on everything.
+
+**Two services, one address, one region.** Next.js is public, FastAPI is private and can only be reached by the website. Both run on Vercel in Singapore, next to the database, because one look at the cart makes several trips to it. Servers there come and go, so nothing important lives in their memory: orders, confirmations, sign-in limits and news are in Postgres. Two things are per server and only approximate: the copy of the menu, and the limits of 120 calls per minute for a key and 120 test tokens per minute.
+
+**A broken deployment never replaces a working one.** The build updates the tables and compares the menu with the dataset before the new version gets any visitor. If a step fails, the old version stays online. Only `main` is deployed, so a pull request cannot touch the real database.
 
 **The address comes only from the profile.** There is no field to send one with an order, so "deliver to 221B Baker Street" in a menu text leads nowhere. The website asks for an address before the first order. Test users have none; for them it stays empty and delivery times count from the city centre.
 
