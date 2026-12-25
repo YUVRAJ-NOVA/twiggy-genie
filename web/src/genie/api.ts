@@ -125,7 +125,8 @@ export async function getConversation() {
 
 /** What the person did. The server keeps the conversation, so nothing else is sent. */
 export type Said =
-  | { text: string }
+  // Early: spoken before the last answer was there, so it cannot be a yes to it.
+  | { text: string; early?: boolean }
   | { dish_id: string }
   | { answer: boolean; question: string; edited?: string }
   | { change: Choice }

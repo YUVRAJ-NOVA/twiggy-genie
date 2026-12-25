@@ -22,7 +22,7 @@ export function GenieBar() {
       </span>
       <span aria-hidden="true" className="genie-words text-left">
         <span className="block text-xl leading-none whitespace-nowrap">Ask Genie</span>
-        <span className="block text-sm font-semibold whitespace-nowrap text-white/75">Bolo, kya khaoge?</span>
+        <span className="block text-sm font-semibold whitespace-nowrap text-white/75">Hungry?</span>
       </span>
     </motion.button>
   );

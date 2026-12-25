@@ -6,7 +6,7 @@ Order food in your own words, from Genie's web chat or any AI assistant that sup
 
 ## Run it
 
-You need [Git](https://git-scm.com), [uv](https://docs.astral.sh/uv/), Node.js 22 or newer, and pnpm.
+You need [Git](https://git-scm.com), [uv](https://docs.astral.sh/uv/), Node 20.12 or newer, and pnpm.
 
 You also need a free Postgres database. On [Neon](https://neon.com), create a project (Singapore is closest to India), press **Connect** and copy the connection string.
 
@@ -49,6 +49,8 @@ Sign in, tap the lamp and try:
 **In your language.** Write in English, Hinglish or Hindi. Genie answers in the same one, also where no AI is involved.
 
 **Or just talk.** Tap the microphone and say `kuch teekha dikhao`. Genie reads the bill aloud and listens for your `haan`. The browser does the listening and speaking, so it works in Chrome, Edge and Safari, and no sound goes through our server. Chrome sends it to Google to understand it, like its own voice search. In Firefox the button is not there.
+
+**Take your time.** Say `mujhe kuch... umm... teekha`, and Genie waits: three dots mean "go on", a closing ring means "I am about to answer". `Ek minute` gives you more time. A hesitant `haan umm` orders nothing; Genie asks again.
 
 Tap a green tick to see the tool call behind it, with its input and time.
 
@@ -207,6 +209,7 @@ Database tests create a temporary schema and delete it afterwards, so your data 
 | `backend/twiggy/offers.py` | "Cheaper", "something else", how many, another city |
 | `backend/twiggy/brains.py` | Which AI model answers, and what happens at a limit |
 | `backend/twiggy/private.py` | Keeps addresses from the AI, and passwords, cards and keys out of the chat |
+| `web/src/genie/ear/` | Decides when a spoken sentence is over. `pauses.json` has the words, `sound.worker.ts` runs the model for the sound |
 | `backend/twiggy/language.py` | English, Hinglish or Hindi. Genie's own sentences are in `genie.toml`, `genie.hinglish.toml` and `genie.hindi.toml` |
 | `backend/twiggy/honest.py` | Reads a yes, a no or a command, and checks what Genie says |
 | `backend/migrations` | Every change to the database tables, in order |

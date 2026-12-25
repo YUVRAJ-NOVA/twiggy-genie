@@ -9,7 +9,7 @@ import { FoodArt } from "@/food/food-art";
 import { ALLERGEN_LABEL, DIET_LABEL, search, type Allergen, type Found, type PlateDish } from "./api";
 import { useTaste } from "./store";
 
-const TRY = ["panner", "kuch meetha", "teekha, no peanuts", "sasta under 100"];
+const TRY = ["panner", "something sweet", "spicy, no peanuts", "cheap under 100"];
 
 /** Ask the kitchen this soon after a key press. */
 const ASK_AFTER = 120;
@@ -48,7 +48,7 @@ export function SearchBox({ text, onChange }: { text: string; onChange: (text: s
           onChange={(e) => change(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && onChange("")}
           aria-label="Search dishes"
-          placeholder="Kya khaoge?"
+          placeholder="What are you craving?"
           autoComplete="off"
           autoCapitalize="none"
           autoCorrect="off"

@@ -13,10 +13,11 @@ import { useTaste } from "@/kitchen/store";
 import { costSchema, dataOf, dataSchemas, type GenieMessage, getConversation, getHello, type Idea, type Said, textOf } from "./api";
 import { Scooter } from "@/order/scooter";
 import { Changed, FormCard, PageCard, Restaurants } from "./account";
+import { withoutSounds } from "./ear/pauses";
 import { MagicLamp } from "./lamp";
 import { Ask, Bill, Dishes, OrderCard, Steps } from "./parts";
 import { useGenie } from "./store";
-import { aloud, MicIcon, TalkBar } from "./talk";
+import { aloud, listenFor, MicIcon, TalkBar } from "./talk";
 import { useCanTalk, useVoice } from "./voice";
 
 type Wish = { said: Said; shown: string };
@@ -103,7 +104,7 @@ const transport = new DefaultChatTransport<GenieMessage>({
 function Talk({ before, hello, starters, first, onClose }: { before: GenieMessage[]; hello: string; starters: Idea[]; first: Wish | null; onClose: () => void }) {
   const client = useQueryClient();
   const fresh = useRef(false);
-  const voice = useVoice((words) => say({ text: words }, words));
+  const voice = useVoice((words, early) => say({ text: words, early }, withoutSounds(words), true));
   const { messages, sendMessage, setMessages, status, error, clearError } = useChat<GenieMessage>({
     messages: before,
     transport,
@@ -113,15 +114,16 @@ function Talk({ before, hello, starters, first, onClose }: { before: GenieMessag
     onFinish: ({ message }) => {
       // Someone who has to type a password or look at a page needs their eyes.
       if (dataOf(message, "page")?.page === "password") voice.stop();
-      else voice.answer(aloud(message));
+      else voice.answer(aloud(message), listenFor(message));
       for (const what of ["cart", "orders", "me", "keys", "history"]) void client.invalidateQueries({ queryKey: [what] });
     },
   });
   const busy = status === "submitted" || status === "streaming";
   const last = messages.at(-1);
 
-  function say(said: Said, shown: string) {
+  function say(said: Said, shown: string, spoken = false) {
     if (busy) return;
+    if (!spoken) voice.tapped();
     clearError();
     void sendMessage({ text: shown }, { body: { ...said, start_new: fresh.current } });
     fresh.current = false;
@@ -286,7 +288,7 @@ function Thinking() {
       ))}
       {long && (
         <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="ml-2 font-display text-lg text-white/75">
-          Soch raha hoon…
+          Thinking…
         </motion.span>
       )}
     </p>
@@ -382,7 +384,7 @@ function Composer({ busy, onSay, onTalk }: { busy: boolean; onSay: (text: string
         rows={1}
         maxLength={500}
         aria-label="Tell Genie what you want"
-        placeholder="Bolo, kya khaoge?"
+        placeholder="What are you craving?"
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e: KeyboardEvent) => {
           if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;

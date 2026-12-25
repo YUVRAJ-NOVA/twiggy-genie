@@ -1,6 +1,9 @@
 """Genie answers in the language of the person, also when no AI model is involved."""
 
+import json
 import re
+from pathlib import Path
+from typing import Any
 
 import httpx2 as httpx
 import pytest
@@ -9,7 +12,13 @@ from shopping import DATA
 from test_genie import CHEAP, Model, Talk, add, first_id, model  # noqa: F401
 
 from twiggy.genie import load_lines, load_sayings
-from twiggy.honest import Checker, read_answer, read_command, read_quantity
+from twiggy.honest import (
+    Checker,
+    read_answer,
+    read_command,
+    read_quantity,
+    without_thinking,
+)
 from twiggy.language import Language, in_english_letters, language_of
 from twiggy.private import Private, read_private
 from twiggy.understand import load_words
@@ -198,3 +207,87 @@ def test_nobody_says_there_is_none_while_it_is_there() -> None:
 def test_a_claim_next_to_a_no_is_still_a_claim() -> None:
     lie = "I have saved your allergy, but there are no Chinese kitchens open."
     assert said(Checker({}, set(), claims=WORDS.claims), lie) == []
+
+
+# ---------- thinking aloud ----------
+
+
+@pytest.mark.parametrize(
+    ("said", "meant"),
+    [
+        ("umm kuch teekha, uhhh 300 ke andar", "kuch teekha, 300 ke andar"),
+        ("ummmm order pizza", "order pizza"),
+        ("उम्म कुछ मीठा दिखाओ", "कुछ मीठा दिखाओ"),
+        ("hmm", "hmm"),
+        ("um", "um"),
+        ("aa raha hoon", "aa raha hoon"),
+        ("mummy ke liye", "mummy ke liye"),
+    ],
+)
+def test_umm_is_left_out(said: str, meant: str) -> None:
+    assert without_thinking(said, WORDS) == meant
+
+
+def test_website_and_server_know_the_same_sounds() -> None:
+    lists = Path(__file__).parents[2] / "web/src/genie/ear/pauses.json"
+    assert set(json.loads(lists.read_text("utf-8"))["sounds"]) == WORDS.thinking_sounds
+
+
+@pytest.mark.parametrize(
+    "hesitant", [{"text": "haan umm"}, {"text": "yes", "early": True}, {"text": "umm order it"}]
+)
+async def test_a_hesitant_yes_does_not_order(
+    talk: Talk,
+    model: Model,  # noqa: F811
+    hesitant: dict[str, Any],
+) -> None:
+    first = await talk.send(dish_id=CHEAP.id)
+    again = await talk.send(**hesitant)
+    assert "order" not in again
+    assert again["bill"]["total"] == first["bill"]["total"]
+    assert not (await talk.get("/api/orders"))
+    assert "order" in await talk.say("haan")
+
+
+async def test_a_hesitant_no_is_still_a_no(talk: Talk, model: Model) -> None:  # noqa: F811
+    await talk.send(dish_id=CHEAP.id)
+    assert "bill" not in await talk.say("umm no")
+    assert not (await talk.get("/api/orders"))
+
+
+async def test_a_hesitant_yes_to_another_question_is_asked_again(
+    talk: Talk,
+    model: Model,  # noqa: F811
+) -> None:
+    await talk.send(dish_id=CHEAP.id)
+    await talk.say("yes")
+    asked = await talk.say("cancel my order")
+    again = await talk.say("yes umm")
+    assert again["ask"] == asked["ask"]
+    assert (await talk.get("/api/orders"))[0]["status"] != "CANCELLED"
+    await talk.say("yes")
+    assert (await talk.get("/api/orders"))[0]["status"] == "CANCELLED"
+
+
+async def test_ruko_after_an_order_holds_it(talk: Talk, model: Model) -> None:  # noqa: F811
+    await talk.send(dish_id=CHEAP.id)
+    await talk.say("yes")
+    asked = len(model.asked)
+    assert "order" in await talk.say("ruko")
+    assert len(model.asked) == asked, "no AI is needed for that"
+
+
+async def test_already_so_only_if_there_is_nothing_else(talk: Talk, model: Model) -> None:  # noqa: F811
+    same: tuple[str, dict[str, Any]] = ("change_account", {"change": {"diet": "veg"}})
+    model.script = [lambda p: [*add(first_id(p)), same], "", [same]]
+    told = await talk.say("masala dosa, i am veg")
+    assert "bill" in told
+    assert SAYINGS[Language.ENGLISH].says["already_so"] not in told["text"]
+    assert (
+        SAYINGS[Language.ENGLISH].says["already_so"] in (await talk.say("i am always veg"))["text"]
+    )
+
+
+def test_nobody_doubts_the_labels() -> None:
+    checker = Checker(seen={}, known_amounts=(), really_there=True)
+    assert said(checker, "While I don't have specific Jain labels, this might work.") == []

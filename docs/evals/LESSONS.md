@@ -15,3 +15,5 @@
 **A restaurant that does not exist.** "Order from Spice House 7" was the one failure: Genie asked "did you mean one of these?" and then showed "Dinner in 30 minutes". Now code answers it, with real restaurants that are open in this city, similar names first.
 
 **8 seconds for an answer.** An order needed two calls to the model: one to choose the dish, and one only to say why. Now the reason comes together with the choice.
+
+**Four sentences nobody would say.** The second run had 40 of 40, and we read it anyway. "Something spicy, I am vegetarian" got a good dish with the words "it is like that already", which was about the diet. "Jeera Rice or Jeera Rice" were two sizes of one dish. "Fruit Custard is a nice fruit custard" says nothing. And "I don't have specific Jain labels" was wrong, because every dish on the screen had passed the jain check. The first and the last are now stopped by code, and the prompt has a line for the other two.

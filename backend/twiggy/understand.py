@@ -65,6 +65,7 @@ class Words(BaseModel):
     minutes: frozenset[str]
     yes: frozenset[str]
     no: frozenset[str]
+    thinking_sounds: frozenset[str]
     yes_together: frozenset[str]
     """Two words that are a yes only side by side."""
     cancel: frozenset[str]

@@ -49,7 +49,7 @@ export function SignIn({ onClose }: { onClose: () => void }) {
 
   return (
     <Sheet label={isNew ? "Make an account" : "Sign in"} onClose={onClose}>
-      <h2 className="pr-10 font-modak text-4xl leading-none">{isNew ? "Namaste!" : "Welcome back!"}</h2>
+      <h2 className="pr-10 font-modak text-4xl leading-none">{isNew ? "Hello!" : "Welcome back!"}</h2>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -120,7 +120,7 @@ export function WhatIEat({ onDone }: { onDone: () => void }) {
 
   return (
     <Sheet label="What you eat" onClose={onDone}>
-      <h2 className="pr-10 font-modak text-4xl leading-none">Kya mana hai?</h2>
+      <h2 className="pr-10 font-modak text-4xl leading-none">What do you avoid?</h2>
       <p className="mt-4 font-display font-semibold">I eat</p>
       <div className="-mx-2 mt-1 *:w-full">
         <DietPicker />

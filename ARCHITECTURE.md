@@ -59,6 +59,18 @@ code makes the bill and shows it. Stop.
 
 **A spoken yes is an ordinary yes.** The browser turns speech into words, and these go through the same door as typed ones. So voice has no rules of its own: it needs the bill first, and a second yes above ₹2,000. Genie listens only after it has finished speaking, so it cannot hear its own "shall I order?". After two silences the microphone goes off.
 
+**Thinking is not the end of a sentence.** A fixed silence is always wrong for someone: short cuts people off, long feels slow. `web/src/genie/ear` weighs three things instead.
+
+1. *The words.* "300 ke andar aur" goes on, "dikhao" is over. The lists are data, in `pauses.json`.
+2. *The sound.* Speech recognition often leaves out "umm", so the words alone cannot show it. [Smart Turn](https://github.com/pipecat-ai/smart-turn), a small open model (8 MB, BSD licence), hears it. It runs in a worker inside the browser, and that sound never leaves the computer.
+3. *The person.* Whoever often stops and goes on gets more time. Only this one number is remembered, in their own browser.
+
+Neither signal is good enough alone. On 54 sentences from computer voices the model caught every "umm", but took 8 of 16 finished Hindi sentences for unfinished ones, and 4 of 5 broken-off English ones for finished. Together 53 of 54 come out right: at most 1.9 s of waiting after a finished sentence, at least 2.5 s after an unfinished one. These are computer voices, and we made the word lists with such sentences in mind, so real people will do somewhat worse.
+
+Phones give the microphone to one listener at a time, so there the model stays off and words and pace decide. If the model does not load, the same.
+
+**A yes must be clear, and it must come after the question.** On a computer Genie still listens while it prepares an answer, so that "...300 ke andar" is not lost. Such words are marked as early. An early yes, or a yes with an "umm", never orders: the server shows the bill and asks again. A no always counts.
+
 **The reason comes with the dish.** `add_to_cart` has an extra field for Genie's model: one sentence that says why. Before, the model needed a second call only to write that sentence. The sentence passes the same honesty check.
 
 **Upset people get the better model.** A small model is enough for "dosa under 200". Someone who swears, corrects Genie ("no, I said...") or writes a long wish gets a larger one that thinks longer (`brains.py`). Each model has its own free limit. One that has reached it, or was too slow, rests, and the next takes over. Nobody waits longer than 8 to 10 seconds for one model.

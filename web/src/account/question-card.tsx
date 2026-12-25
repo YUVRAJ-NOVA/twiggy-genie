@@ -66,7 +66,7 @@ function City({ question, onClose }: { question: Extract<Question, { about: "cit
 
   return (
     <Card
-      title={`${to} chalein?`}
+      title={`Move to ${to}?`}
       picture={<Road from={city} to={to} km={km} food={food} />}
       yes={`Yes, I am in ${to}`}
       no={`No, stay in ${city}`}
@@ -150,7 +150,7 @@ function Allow({ allergen, onClose }: { allergen: Extract<Question, { about: "al
   const name = ALLERGEN_LABEL[allergen];
   return (
     <Card
-      title={`${name} wapas?`}
+      title={`Allow ${name.toLowerCase()}?`}
       picture={
         <div className="grid h-40 place-items-center">
           <div className="relative size-24">
@@ -224,7 +224,7 @@ function DropKey({ apiKey, onClose }: { apiKey: Extract<Question, { about: "key"
   const client = useQueryClient();
   return (
     <Card
-      title={`${apiKey.name} ko rokein?`}
+      title={`Stop ${apiKey.name}?`}
       picture={
         <div className="grid h-32 place-items-center">
           <span className="rounded-xl bg-coal px-4 py-2 font-mono text-xl text-[#ffc72c]">…{apiKey.ending}</span>

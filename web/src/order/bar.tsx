@@ -15,7 +15,7 @@ export function OrderBar() {
   const moment = order && momentOf(order, now);
   const placed = moment?.status === "PLACED";
   const riding = moment?.status === "OUT_FOR_DELIVERY";
-  const big = !moment ? "" : placed ? clock(moment.secondsToChange) : moment.minutesLeft ? `${moment.minutesLeft} min` : "Aa gaya!";
+  const big = !moment ? "" : placed ? clock(moment.secondsToChange) : moment.minutesLeft ? `${moment.minutesLeft} min` : "Here!";
   const small = !order || !moment ? "" : placed ? (order.on_hold ? "On hold" : "Change or cancel") : STATUS[moment.status];
   const warned = (order?.warnings.length ?? 0) > 0;
   return (

@@ -30,7 +30,7 @@ export function CancelOrder({ order, onClose }: { order: Order; onClose: () => v
   const client = useQueryClient();
   return (
     <Card
-      title="Cancel karein?"
+      title="Cancel the order?"
       picture={<MoneyBack />}
       yes="Yes, cancel it"
       no="No, keep it"
@@ -54,7 +54,7 @@ export function HoldAnyway({ order, onClose }: { order: Order; onClose: () => vo
   const client = useQueryClient();
   return (
     <Card
-      title="Dabba khaali karein?"
+      title="Empty your dabba?"
       picture={<TipOver />}
       yes="Yes, change my order"
       no="No, keep my dabba"

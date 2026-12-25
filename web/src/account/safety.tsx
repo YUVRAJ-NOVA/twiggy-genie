@@ -71,7 +71,7 @@ export function NewPassword({ onClose }: { onClose: () => void }) {
   const [problem, setProblem] = useState("");
   return (
     <Sheet label="Change password" onClose={onClose}>
-      <h2 className="pr-10 font-modak text-4xl leading-none">Naya password</h2>
+      <h2 className="pr-10 font-modak text-4xl leading-none">New password</h2>
       <form
         className="mt-5 space-y-3.5"
         onSubmit={async (e) => {

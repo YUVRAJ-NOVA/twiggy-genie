@@ -28,13 +28,24 @@ _NOT = re.compile(
 _PARTS = re.compile(r"[,;:]|\b(?:but|and|so|par|aur|lekin)\b", re.IGNORECASE)
 # "We do not have any jain dishes", but not "there is no discount".
 MISSING = re.compile(
-    r"\b(?:(?:do|could|can) ?(?:not|n['\u2019]t) (?:have|find|see) any"
+    r"\b(?:(?:do|could|can) ?(?:not|n['\u2019]t) (?:have|find|see) (?:any|specific)"
     r"|(?:there (?:are|is)|we have) (?:no|nothing))\b(?:\W+\w+){0,4}?\W+"
-    r"(?:dish|dishes|foods?|options?|restaurants?|kitchens?|available|open|right now)\b",
+    r"(?:dish|dishes|foods?|options?|restaurants?|kitchens?|labels?|available|open|right now)\b",
     re.IGNORECASE,
 )
 LONGEST_COMMAND = 12
 _SKIN = re.compile("[\ufe0f\U0001f3fb-\U0001f3ff]")
+
+
+def without_thinking(said: str, words: Words) -> str:
+    """ "Umm 300 ke andar" without the "umm". A message that is nothing else stays."""
+    kept = [
+        w
+        for w in said.split()
+        if re.sub(r"(.)\1{2,}", r"\1\1", w.casefold().strip(",.!?\u2026\u0964-"))
+        not in words.thinking_sounds
+    ]
+    return " ".join(kept) or said
 
 
 def read_answer(said: str, words: Words, question: str = "order") -> bool | None:

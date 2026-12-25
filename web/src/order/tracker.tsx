@@ -12,11 +12,11 @@ import { clock, momentOf, useLive, useServerNow } from "./live";
 import { Street } from "./street";
 
 const TITLE: Record<Status, string> = {
-  PLACED: "Lag gaya!",
-  ACCEPTED: "Mil gaya!",
-  PREPARING: "Pak raha hai",
-  OUT_FOR_DELIVERY: "Aa raha hai",
-  DELIVERED: "Aa gaya!",
+  PLACED: "Order placed!",
+  ACCEPTED: "Accepted!",
+  PREPARING: "Cooking now",
+  OUT_FOR_DELIVERY: "On the way",
+  DELIVERED: "It is here!",
   CANCELLED: "Cancelled",
 };
 const STEPS: Status[] = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
@@ -65,7 +65,7 @@ function Track({ order, others }: { order: Order; others: Order[] }) {
         </div>
       )}
       <div className="mt-3 flex items-end justify-between gap-3">
-        <h2 aria-live="polite" className="font-modak text-[1.8rem] leading-none sm:text-4xl">{held ? "Ruk gaya!" : TITLE[status]}</h2>
+        <h2 aria-live="polite" className="font-modak text-[1.8rem] leading-none sm:text-4xl">{held ? "On hold!" : TITLE[status]}</h2>
         {status === "PLACED" ? (
           <p className={`shrink-0 font-display text-3xl leading-none font-bold whitespace-nowrap tabular-nums ${secondsToChange < 60 ? "text-[#b3231a]" : ""}`}>{clock(secondsToChange)}</p>
         ) : (

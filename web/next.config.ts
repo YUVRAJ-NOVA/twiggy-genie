@@ -14,7 +14,8 @@ const developing = process.env.NODE_ENV === "development";
 const rules = [
   "default-src 'self'",
   // Next.js writes small scripts into the page itself, which needs 'unsafe-inline'.
-  `script-src 'self' 'unsafe-inline'${developing ? " 'unsafe-eval'" : ""}`,
+  // 'wasm-unsafe-eval' lets the small speech model run (src/genie/ear). It does not allow eval().
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${developing ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",

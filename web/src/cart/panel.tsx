@@ -49,7 +49,7 @@ function Inside({ cart, onClose }: { cart: Cart; onClose: () => void }) {
     <div className="flex h-full flex-col bg-[#ffc72c] text-coal">
       <header className="flex items-start justify-between gap-3 px-5 pt-4">
         <div>
-          <h2 className="font-modak text-5xl leading-none">{cart.changing ? "Badlo!" : "Dabba"}</h2>
+          <h2 className="font-modak text-5xl leading-none">{cart.changing ? "Change it!" : "Dabba"}</h2>
           <p className="mt-0.5 font-display text-lg leading-tight font-semibold">{cart.restaurant?.name}</p>
         </div>
         <button
@@ -77,7 +77,7 @@ function Inside({ cart, onClose }: { cart: Cart; onClose: () => void }) {
             <span className="block h-28 w-24">
               <Tiffin boxes={0} />
             </span>
-            <p className="font-modak text-4xl leading-none">Khaali hai</p>
+            <p className="font-modak text-4xl leading-none">It is empty</p>
           </div>
         ) : (
           <>
@@ -225,7 +225,7 @@ function More({ cart }: { cart: Cart }) {
   if (!cart.more.length) return null;
   return (
     <section className="mt-6">
-      <h3 className="font-display text-xl font-bold">Aur kuch?</h3>
+      <h3 className="font-display text-xl font-bold">Anything else?</h3>
       <Offers dishes={cart.more} uid="more" onPick={(d) => void put(d, 1)} />
     </section>
   );

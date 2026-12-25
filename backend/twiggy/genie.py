@@ -183,6 +183,8 @@ class Do(BaseModel):
     """The id of an old order."""
     private: Private | None = None
     address: str | None = None
+    unsure: bool = False
+    """Said with an "umm", or before the question was on the screen. Such a yes is asked again."""
 
 
 class ToolFailed(Exception):
@@ -221,6 +223,8 @@ class Turn:
     """The model searched, so it has something to say about food."""
     code_told: bool = False
     """An answer to an errand is on the page, so the model has nothing to add."""
+    if_nothing_else: str = ""
+    """A line that only matters if the message was about nothing more."""
 
     def __post_init__(self) -> None:
         self.errands = Errands(self)
@@ -910,6 +914,7 @@ class Turn:
         started = time.perf_counter()
         try:
             await self._answer()
+            self._if_nothing_else()
             if "next" not in self.parts and "ask" not in self.parts:
                 if "bill" in self.parts:
                     self.suggest("Make it two", "Something cheaper", "Less spicy")
@@ -934,6 +939,9 @@ class Turn:
             answer = None if waiting.passed else read_answer(do.text, words, waiting.kind)
             if answer is None and self._orders_this_bill(waiting):
                 answer = True
+            if answer and do.unsure:
+                await self._ask_again(waiting)
+                return
             if answer is not None:
                 await self.answered(answer, waiting)
                 return
@@ -961,7 +969,24 @@ class Turn:
             await self.bill("bill")
         else:
             await self.think(do.text)
+            self._if_nothing_else()
             self._keep_the_bill(waiting, was_last)
+
+    def _if_nothing_else(self) -> None:
+        if self.if_nothing_else and not self.parts.keys() & {"bill", "dishes", "ask"}:
+            self.say_line(self.if_nothing_else)
+        self.if_nothing_else = ""
+
+    async def _ask_again(self, waiting: Open) -> None:
+        """Nobody should pay because they thought aloud."""
+        if waiting.kind == "order":
+            await self.bill("take_your_time")
+            return
+        last = next((m for m in reversed(self.chat.messages) if m.by == "genie"), None)
+        for kind in ("change", "form", "order", "ask"):
+            if last and (shown := last.data(kind)):
+                self.show(kind, shown)
+        self.say_line("take_your_time")
 
     async def _command(self) -> bool:
         """What code can do without a model, if the message is nothing else."""

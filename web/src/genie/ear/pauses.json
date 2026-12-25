@@ -1,0 +1,29 @@
+{
+  "sounds": ["um", "umm", "uh", "uhh", "uhm", "hm", "hmm", "mm", "erm", "aah", "uff", "उम", "उम्म", "हम्म", "हुम्म", "अं", "ऐं", "अम्म"],
+  "wait_a_moment": [
+    "wait", "hold on", "one second", "one minute", "just a second", "just a minute", "let me think", "let me see", "give me a second", "ruko", "ruk jao", "ek minute", "ek min",
+    "ek second", "ek sec", "sochne do", "soch raha hoon", "soch rahi hoon", "रुको", "रुक जाओ", "एक मिनट", "एक सेकंड", "सोचने दो", "सोच रहा हूँ", "सोच रही हूँ"
+  ],
+  "goes_on": [
+    "and", "or", "but", "with", "without", "for", "under", "below", "within", "in", "on", "at", "to", "from", "of", "the", "a", "an", "my", "some", "any", "not", "something", "because", "if", "than",
+    "about", "around", "between", "like", "that", "which", "maybe", "i", "i am", "i'm", "want", "need", "show", "get", "give", "find", "make", "is", "are", "can", "can you", "could", "add", "then", "also",
+    "show me", "get me", "give me", "tell me", "find me", "i mean", "you know", "i think", "actually", "basically", "allergic", "instead of", "less than", "more than", "do you have",
+    "aur", "ya", "lekin", "magar", "par", "phir", "ke", "ka", "ki", "ko", "se", "mein", "bina", "sirf", "mujhe", "mera", "meri", "mere", "toh", "to phir", "matlab", "woh", "wo", "yeh", "ye", "jo", "jaise",
+    "agar", "kyunki", "ek", "kuch", "koi", "thoda", "liye", "mujhe chahiye", "kya bolte hain", "kya kehte hain", "kya bolte hai", "kya kehte hai", "aur kuch",
+    "और", "या", "लेकिन", "मगर", "पर", "फिर", "के", "का", "की", "को", "से", "में", "बिना", "सिर्फ", "मुझे", "मेरा", "मेरी", "मेरे", "तो", "मतलब", "वो", "वह", "ये", "यह", "जो", "जैसे", "अगर", "क्योंकि", "एक", "कुछ",
+    "कोई", "थोड़ा", "लिए", "मुझे चाहिए", "क्या बोलते हैं", "क्या कहते हैं"
+  ],
+  "is_over": [
+    "please", "thanks", "thank you", "now", "done", "that's all", "that is all", "yes", "yeah", "no", "ok", "okay", "sure", "order it", "do it", "cancel it", "cancel", "my order", "for two", "for me",
+    "dikhao", "dikha do", "batao", "bata do", "karo", "kar do", "kar de", "kardo", "karna", "de do", "dedo", "laga do", "mangwao", "mangwa do", "manga do", "bhejo", "bhej do", "lao", "la do", "hatao", "hata do",
+    "chahiye", "hai", "hain", "bas", "haan", "nahi", "theek hai", "khana hai",
+    "दिखाओ", "दिखा दो", "बताओ", "बता दो", "करो", "कर दो", "दे दो", "लगा दो", "मँगवाओ", "मंगवाओ", "मँगवा दो", "मंगवा दो", "मंगा दो", "भेजो", "भेज दो", "लाओ", "ला दो", "हटाओ", "हटा दो", "चाहिए", "है", "हैं", "बस", "हाँ", "हां",
+    "नहीं", "ठीक है"
+  ],
+  "milliseconds": {
+    "over": { "finished": 650, "unknown": 1000, "unfinished": 1900 },
+    "unclear": { "finished": 1000, "unknown": 1700, "unfinished": 3300 },
+    "goes_on": { "finished": 2800, "unknown": 3800, "unfinished": 4500 },
+    "wait_a_moment": { "finished": 9000, "unknown": 9000, "unfinished": 9000 }
+  }
+}

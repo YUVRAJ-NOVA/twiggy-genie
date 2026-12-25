@@ -103,7 +103,7 @@ export function BillSheet({ onClose }: { onClose: () => void }) {
       </Sheet>
       {asking && bill && (
         <Card
-          title="Pakka?"
+          title="Are you sure?"
           picture={<Pile bill={bill} />}
           yes={`Yes, order for ₹${bill.total}`}
           no="No, go back"
@@ -307,7 +307,7 @@ function Done({ order, onClose }: { order: Order; onClose: () => void }) {
           <Scooter />
         </motion.svg>
       </div>
-      <h2 className="font-modak text-5xl leading-none">Ho gaya!</h2>
+      <h2 className="font-modak text-5xl leading-none">Done!</h2>
       <p className="mt-2 text-lg leading-snug">
         {changed < 0 && `₹${-changed} comes back to you. `}
         {changed > 0 && `₹${changed} more is paid. `}

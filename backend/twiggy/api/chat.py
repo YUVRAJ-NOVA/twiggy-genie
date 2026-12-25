@@ -25,6 +25,7 @@ from twiggy.chats import (
 )
 from twiggy.errands import DIET, AccountChange, word
 from twiggy.genie import Do, Genie
+from twiggy.honest import without_thinking
 from twiggy.kitchen import Counter
 from twiggy.orders import ORDER_ID, list_orders
 from twiggy.private import Read, listen
@@ -49,6 +50,8 @@ class Said(BaseModel):
     change: AccountChange | None = None
     again: Annotated[str | None, Field(pattern=ORDER_ID)] = None
     start_new: bool = False
+    early: bool = False
+    """Spoken before the last answer was on the screen, so it cannot be a yes to it."""
 
     @model_validator(mode="after")
     def one_thing(self) -> "Said":
@@ -133,12 +136,14 @@ async def talk(
     if not await request.app.state.limiter.hit(AT_MOST, "genie", str(person.id)):
         raise HTTPException(429, genie.lines.says["slow_down"])
 
+    spoken = without_thinking(said.text, counter.words)
+
     def hear(waiting: Open | None) -> Read:
         if not said.text:
             return Read(_in_words(counter, said))
         asked = waiting is not None and waiting.kind == "address" and not waiting.passed
         reader = counter.searcher.reader
-        return listen(said.text, reader, counter.words, waiting_for_address=asked)
+        return listen(spoken, reader, counter.words, waiting_for_address=asked)
 
     try:
         chat, heard = await begin(engine, person, hear, start_new=said.start_new)
@@ -147,10 +152,11 @@ async def talk(
     except ProfileMissing:
         raise HTTPException(422, "First say what you eat.") from None
     do = Do(
-        **said.model_dump(exclude={"start_new", "text"}),
+        **said.model_dump(exclude={"start_new", "text", "early"}),
         text=heard.text if said.text else "",
         private=heard.kind,
         address=heard.address,
+        unsure=said.early or spoken != said.text,
     )
 
     async def stream() -> AsyncIterator[str]:

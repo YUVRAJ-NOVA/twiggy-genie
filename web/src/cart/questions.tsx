@@ -44,7 +44,7 @@ export function NewCart({ question, onClose }: { question: Extract<Question, { a
   const put = usePutDish();
   return (
     <Card
-      title="Naya dabba?"
+      title="New dabba?"
       picture={<TipOver />}
       yes="Yes, start a new one"
       no="No, keep my dabba"
@@ -63,7 +63,7 @@ export function EmptyCart({ onClose }: { onClose: () => void }) {
   const client = useQueryClient();
   return (
     <Card
-      title="Sab nikaalein?"
+      title="Empty your dabba?"
       picture={<TipOver />}
       yes="Yes, empty it"
       no="No, keep it"
@@ -86,7 +86,7 @@ export function NotForYou({ question, onClose }: { question: Extract<Question, {
   const put = usePutDish();
   return (
     <Sheet label="Not in your dabba" onClose={onClose}>
-      <h2 className="pr-10 font-modak text-4xl leading-none">Ye nahi!</h2>
+      <h2 className="pr-10 font-modak text-4xl leading-none">Not this one!</h2>
       <p className="mt-3 text-lg leading-snug">{refusal.detail}</p>
       {refusal.instead.length > 0 && (
         <div className="mt-4">

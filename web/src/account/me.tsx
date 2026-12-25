@@ -27,7 +27,7 @@ export function Me() {
     <div data-heat={spice} className="kitchen flex min-h-svh flex-col">
       <Header />
       <h1 className="px-4 pt-10 pb-8 font-modak text-[clamp(4rem,15vw,11rem)] leading-[.8] break-words sm:px-8">
-        {session ? session.user.name.trim().split(/\s+/)[0] : "Namaste!"}
+        {session ? session.user.name.trim().split(/\s+/)[0] : "Hello!"}
       </h1>
       <main className="flex-1 bg-coal px-4 pt-10 pb-48 text-white sm:px-8">
         <div className="mx-auto max-w-6xl">

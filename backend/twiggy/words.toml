@@ -76,6 +76,12 @@ no = [
   "no", "n", "nope", "nahi", "nahin", "nhi", "nai", "mat", "dont", "stop", "wait", "ruko", "rehne", "leave", "chhodo",
   "👎", "❌",
 ]
+# People say these while they think. They are left out of what was said. A yes with one of them,
+# such as "haan umm", is not a clear yes. The website has the same list in pauses.json.
+thinking_sounds = [
+  "um", "umm", "uh", "uhh", "uhm", "hm", "hmm", "mm", "erm", "aah", "uff",
+  "उम", "उम्म", "हम्म", "हुम्म", "अं", "ऐं", "अम्म",
+]
 yes_together = ["do it", "go ahead", "kar do", "kar de", "de do", "manga do", "sahi hai", "laga do"]
 cancel = ["cancel", "radd", "hatao", "hata"]
 around_an_answer = [
@@ -212,7 +218,7 @@ start_cooking = [
 ]
 hold = [
   "change my order", "edit my order", "modify my order", "hold my order", "hold it", "pause my order", "order badlo",
-  "order badalna hai", "order roko",
+  "order badalna hai", "order roko", "ruko", "ruk jao", "ruko ruko", "wait", "wait wait", "hold on", "ek minute", "ek minute ruko",
 ]
 go_on = [
   "order rehne do", "keep it as it was", "keep my order", "keep my order as it was", "keep my order as it is", "let it go on",

@@ -1,6 +1,7 @@
 # What Genie says to someone who writes or speaks Hindi. See genie.hinglish.toml.
 [says]
 bill = "यह रहा बिल। हाँ बोलिए, ऑर्डर लगा दूँ।"
+take_your_time = "आराम से। तो हाँ समझूँ?"
 bill_again = "कुछ बदल गया है, इसलिए यह नया बिल। ठीक है?"
 added = "हो गया, कार्ट में है।"
 nothing_to_order = "कार्ट ख़ाली है। बताइए, क्या खाएँगे?"

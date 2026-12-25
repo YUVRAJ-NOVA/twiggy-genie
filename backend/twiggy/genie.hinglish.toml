@@ -2,6 +2,7 @@
 # a test finds missing ones. A missing line would be said in English.
 [says]
 bill = "Yeh raha bill. Haan bolo, order laga doon."
+take_your_time = "Aaram se. Toh haan samjhun?"
 bill_again = "Kuch badal gaya hai, isliye yeh naya bill. Theek hai?"
 added = "Ho gaya, cart mein hai."
 nothing_to_order = "Cart khaali hai. Bolo, kya khaoge?"

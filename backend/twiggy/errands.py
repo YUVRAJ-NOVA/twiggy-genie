@@ -373,7 +373,8 @@ class Errands:
             if same:
                 turn.say_line("already_avoid", names=" and ".join(map(word, same)))
             else:
-                turn.say_line("already_so")
+                # "Something spicy, I am vegetarian": then the dish is the answer.
+                turn.if_nothing_else = "already_so"
 
     def _ask(self, ask: dict[str, Any], now: Profile) -> None:
         questions = []

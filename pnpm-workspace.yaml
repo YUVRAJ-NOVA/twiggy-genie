@@ -1,5 +1,7 @@
 packages:
   - web
 ignoredBuiltDependencies:
+  - esbuild
+  - protobufjs
   - sharp
   - unrs-resolver

@@ -205,7 +205,7 @@ function NameForm({ form, live }: { form: Form; live: boolean }) {
   if (now) {
     return (
       <motion.p initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={pop} className="origin-left font-modak text-5xl leading-none break-words text-[#ffc72c]">
-        Namaste, {now}!
+        Hello, {now}!
       </motion.p>
     );
   }
