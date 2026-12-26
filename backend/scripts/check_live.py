@@ -79,6 +79,11 @@ async def check(site: str, report: Report) -> None:
         session = await web.get("/api/auth/get-session")
         report.add(session.status_code == 200, "Sign-in is ready")
         report.add((await web.get("/api/me")).status_code == 401, "A stranger sees no profile")
+        hello = (await web.get("/api/hello?city=Bengaluru&diet=veg")).json()
+        sky, now = hello.get("weather"), hello.get("now") or {"dish": {}}
+        about = f"{sky['sky']}, feels like {sky['feels_like']}°" if sky else "no answer"
+        report.add(sky, f"The weather in Bengaluru: {about}")
+        report.add(now["dish"].get("name"), f"Genie offers {now['dish'].get('name')}")
         await check_sign_in_for_apps(site, web, report)
         answer = await web.post("/api/eval/token", json=PROFILE)
         report.add(answer.status_code == 200, "A test token without signing in")

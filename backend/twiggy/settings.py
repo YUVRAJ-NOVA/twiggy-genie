@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     genie_careful_models: str = "gemini-3.8-flash, gemini-3.7-flash, gemini-3.6-flash"
     # More messages in 24 hours are answered without a model, so one person cannot use up the limit.
     genie_messages_per_day: int = 150
+    # Only the middle of each city is sent there, never where a person lives. Empty: no weather.
+    weather_url: str = "https://api.open-meteo.com/v1/forecast"
 
     @field_validator("database_url", "gemini_api_key", mode="before")
     @classmethod

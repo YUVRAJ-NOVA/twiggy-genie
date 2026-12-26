@@ -17,9 +17,10 @@ a plain search.
 import asyncio
 import json
 import logging
+import random
 import time
 import tomllib
-from collections.abc import AsyncIterator, Awaitable, Coroutine, Sequence
+from collections.abc import AsyncIterator, Awaitable, Collection, Coroutine, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -61,7 +62,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from twiggy.accounts import Person
 from twiggy.assistant_views import DishView, dish_view
 from twiggy.brains import Brains, google_brains, needs_care
-from twiggy.chats import Chat, Cost, Idea, Open, Part, Usual, finish
+from twiggy.chats import Chat, Cost, Idea, Open, Part, RightNow, Usual, finish
 from twiggy.errands import AccountChange, Errands, ForTheOrder, Page
 from twiggy.honest import (
     Checker,
@@ -74,13 +75,15 @@ from twiggy.honest import (
 )
 from twiggy.kitchen import Counter
 from twiggy.language import NAME, Language, language_of
+from twiggy.menu import Item
 from twiggy.offers import Offers
 from twiggy.orders import Order
 from twiggy.private import Private
-from twiggy.safety import Rules
+from twiggy.safety import Rules, is_safe
 from twiggy.search import Search
 from twiggy.settings import Settings
 from twiggy.understand import LONGEST_TEXT, Meaning
+from twiggy.weather import Sky, Weather, WeatherWatch
 
 log = logging.getLogger(__name__)
 
@@ -106,12 +109,22 @@ ATTEMPTS = 2
 # Long enough to read the bill again and to slide.
 STILL_GOOD = timedelta(seconds=30)
 IDEAS = 3
+# The weather is a better reason for a dish than the hour.
+SKY_COUNTS, HOUR_COUNTS = 2, 1
 WORKING = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY")
 
 
 class Meal(BaseModel):
     until: int
     hello: str
+    why: str
+    foods: list[str]
+    starters: list[str]
+
+
+class UnderThisSky(BaseModel):
+    why: str
+    foods: list[str]
     starters: list[str]
 
 
@@ -131,6 +144,7 @@ class Lines(Sayings):
     instructions: str
     did: dict[str, str]
     meals: list[Meal]
+    skies: dict[Sky, UnderThisSky]
 
     def meal(self, now: datetime) -> Meal:
         hour = now.astimezone(INDIA).hour
@@ -591,11 +605,14 @@ class Turn:
             jobs.append(
                 self.use("search_restaurants", {"query": self._known(said), "limit": 4, **avoid})
             )
-        (cart, _), (order, has_order), *first = await asyncio.gather(*jobs)
+        weather, ((cart, _), (order, has_order), *first) = await asyncio.gather(
+            self.genie.weather(self.counter, self.chat.rules.city), asyncio.gather(*jobs)
+        )
         self.has_cart = bool(cart["lines"])
         self.in_cart = [x["dish_id"] for x in cart["lines"]]
         situation: dict[str, Any] = {
             "time": datetime.now(INDIA).strftime("%A %H:%M"),
+            **({"weather": f"{weather.sky}, feels like {weather.feels_like}°"} if weather else {}),
             "answer_in": NAME[memory.language],
             "city": self.chat.rules.city,
             "budget": cart["budget"],
@@ -1132,6 +1149,7 @@ class Genie:
         self.lines = load_lines()
         self.sayings = load_sayings(self.lines)
         self.per_day = settings.genie_messages_per_day
+        self.watch = WeatherWatch(settings.weather_url)
         self.agent: Agent[Turn, Any] | None = None
         self._google = google_brains(settings)
         self.brains: Brains | None = None
@@ -1214,18 +1232,64 @@ class Genie:
             await finish(self.engine, person, chat, parts, cost)
             out.put_nowait(None)
 
-    def ideas(self, counter: Counter, rules: Rules) -> list[Idea]:
-        """First ideas that fit the time of day and find something for this person."""
-        ideas = []
-        for text in self.lines.meal(datetime.now(UTC)).starters:
+    async def weather(self, counter: Counter, city: str) -> Weather | None:
+        return await self.watch.over(city, counter.menu.centres)
+
+    def ideas(self, counter: Counter, rules: Rules, weather: Weather | None = None) -> list[Idea]:
+        """First ideas that fit this hour and this weather, and find something for this person."""
+        ideas: dict[str, Idea] = {}
+        sky = self.lines.skies.get(weather.sky) if weather else None
+        texts = [*(sky.starters if sky else []), *self.lines.meal(datetime.now(UTC)).starters]
+        for text in texts:
             look = Search(city=rules.city, diet=rules.diet, avoid=rules.avoid, text=text)
             found = counter.searcher.search(look).restaurants
             if found:
-                ideas.append(Idea(text=text, food=found[0].dishes[0].food))
-        return ideas[:IDEAS]
+                # Two words for the same picture would look like a mistake.
+                food = found[0].dishes[0].food
+                ideas.setdefault(food, Idea(text=text, food=food))
+        return list(ideas.values())[:IDEAS]
 
-    def usual(self, counter: Counter, rules: Rules, orders: Sequence[Order] = ()) -> Usual:
-        """A greeting, and the ideas that come first because of the last orders."""
+    def right_now(
+        self,
+        counter: Counter,
+        rules: Rules,
+        weather: Weather | None,
+        had: Collection[str] = (),
+        now: datetime | None = None,
+    ) -> RightNow | None:
+        """One safe dish for this hour and this weather. The same until the next meal."""
+        now = (now or datetime.now(UTC)).astimezone(INDIA)
+        meal = self.lines.meal(now)
+        sky = self.lines.skies.get(weather.sky) if weather else None
+        luck = random.Random(f"{now:%Y-%m-%d} {meal.hello} {rules.city}")  # noqa: S311
+        best: tuple[tuple[int, bool, float], Item] | None = None
+        for item in counter.menu.on_sale(rules.city):
+            fits = SKY_COUNTS * (sky is not None and item.food in sky.foods)
+            fits += HOUR_COUNTS * (item.food in meal.foods)
+            chance = luck.uniform(0, 1)
+            if not fits or not is_safe(item.dish, rules.diet, rules.avoid):
+                continue
+            score = (fits, item.food not in had, item.dish.rating + chance)
+            if best is None or score > best[0]:
+                best = score, item
+        if best is None:
+            return None
+        (fits, _, _), item = best
+        because = sky if sky is not None and fits >= SKY_COUNTS else None
+        why = because.why if because else meal.why
+        if weather:
+            why = why.format(city=rules.city, degrees=weather.feels_like)
+        km = counter.menu.travel_km(rules.city)
+        return RightNow(
+            why=why,
+            sky=weather.sky if weather and because else None,
+            dish=counter.explorer.card(item, km),
+        )
+
+    async def usual(self, counter: Counter, rules: Rules, orders: Sequence[Order] = ()) -> Usual:
+        """A greeting, a dish for right now, and the ideas that come first because of the last
+        orders."""
+        weather = await self.weather(counter, rules.city)
         first = []
         if orders and orders[0].status in WORKING:
             first.append(Idea(text="Where is my order?", food=None))
@@ -1233,8 +1297,17 @@ class Genie:
         if good:
             line = good.lines[0]
             first.append(Idea(text=f"{line.name.partition(' (')[0]} again", food=line.food))
-        hello = self.lines.meal(datetime.now(UTC)).hello
-        return Usual(hello=hello, starters=[*first, *self.ideas(counter, rules)][:4])
+        had = {line.food for o in orders for line in o.lines}
+        now = self.right_now(counter, rules, weather, had)
+        ideas = [
+            i for i in self.ideas(counter, rules, weather) if now is None or i.food != now.dish.food
+        ]
+        return Usual(
+            hello=self.lines.meal(datetime.now(UTC)).hello,
+            weather=weather,
+            now=now,
+            starters=[*first, *ideas][: IDEAS if now else IDEAS + 1],
+        )
 
 
 def _reasons(problem: BaseException) -> list[BaseException]:

@@ -10,11 +10,12 @@ import { SignIn, WhatIEat } from "@/account/sign-in";
 import { auth } from "@/auth/client";
 import { FoodArt } from "@/food/food-art";
 import { useTaste } from "@/kitchen/store";
-import { costSchema, dataOf, dataSchemas, type GenieMessage, getConversation, getHello, type Idea, type Said, textOf } from "./api";
+import { costSchema, dataOf, dataSchemas, type GenieMessage, getConversation, getHello, type Idea, type RightNow, type Said, textOf } from "./api";
 import { Scooter } from "@/order/scooter";
 import { Changed, FormCard, PageCard, Restaurants } from "./account";
 import { withoutSounds } from "./ear/pauses";
 import { MagicLamp } from "./lamp";
+import { ForNow } from "./now";
 import { Ask, Bill, Dishes, OrderCard, Steps } from "./parts";
 import { useGenie } from "./store";
 import { aloud, listenFor, MicIcon, TalkBar } from "./talk";
@@ -56,16 +57,17 @@ function Room({ onClose }: { onClose: () => void }) {
   const hello = useQuery({ queryKey: ["hello", city, diet], enabled: !known, queryFn: () => getHello(city, diet), staleTime: 60_000 });
 
   if (known && talk.data) {
-    return <Talk key={id} before={talk.data.messages} hello={talk.data.hello} starters={talk.data.starters} first={waiting} onClose={onClose} />;
+    return <Talk key={id} before={talk.data.messages} hello={talk.data.hello} now={talk.data.now} starters={talk.data.starters} first={waiting} onClose={onClose} />;
   }
   return (
     <>
       <Frame onClose={onClose} busy={known && !talk.isError}>
         <Hello
           hello={hello.data?.hello}
+          now={known ? null : hello.data?.now}
           starters={known ? [] : (hello.data?.starters ?? [])}
-          onSay={(text) => {
-            setWaiting({ said: { text }, shown: text });
+          onSay={(said, shown) => {
+            setWaiting({ said, shown });
             setSigningIn(!id);
           }}
         />
@@ -101,7 +103,7 @@ const transport = new DefaultChatTransport<GenieMessage>({
   prepareSendMessagesRequest: ({ body }) => ({ body: body ?? {} }),
 });
 
-function Talk({ before, hello, starters, first, onClose }: { before: GenieMessage[]; hello: string; starters: Idea[]; first: Wish | null; onClose: () => void }) {
+function Talk({ before, hello, now, starters, first, onClose }: { before: GenieMessage[]; hello: string; now: RightNow | null; starters: Idea[]; first: Wish | null; onClose: () => void }) {
   const client = useQueryClient();
   const fresh = useRef(false);
   const voice = useVoice((words, early) => say({ text: words, early }, withoutSounds(words), true));
@@ -155,7 +157,7 @@ function Talk({ before, hello, starters, first, onClose }: { before: GenieMessag
         }
       >
         {messages.length === 0 ? (
-          <Hello hello={hello} starters={starters} onSay={(text) => say({ text }, text)} />
+          <Hello hello={hello} now={now} starters={starters} onSay={say} />
         ) : (
           <div role="log" aria-label="Conversation" className="space-y-5">
             {messages.map((m, i) => (
@@ -245,17 +247,18 @@ function Frame({ children, busy = false, moved, onClose, onNew }: { children: Re
   );
 }
 
-function Hello({ hello, starters, onSay }: { hello?: string; starters: Idea[]; onSay: (text: string) => void }) {
+function Hello({ hello, now, starters, onSay }: { hello?: string; now?: RightNow | null; starters: Idea[]; onSay: (said: Said, shown: string) => void }) {
   return (
     <div className="m-auto grid w-full justify-items-center py-4 text-center">
-      <motion.span className="block w-48" initial={{ y: 60, scale: 0.6, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 160, damping: 13 }}>
+      <motion.span className={`block ${now ? "w-32" : "w-48"}`} initial={{ y: 60, scale: 0.6, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 160, damping: 13 }}>
         <MagicLamp />
       </motion.span>
-      <p className="mt-5 min-h-12 font-modak text-5xl leading-none text-balance">{hello}</p>
-      <ul className="mt-6 flex w-full flex-col gap-2">
+      <p className={`min-h-12 font-modak text-5xl leading-none text-balance ${now ? "mt-3" : "mt-5"}`}>{hello}</p>
+      {now && <ForNow now={now} onPick={() => onSay({ dish_id: now.dish.id }, now.dish.name)} />}
+      <ul className="mt-3 flex w-full flex-col gap-2">
         {starters.map((s, i) => (
           <motion.li key={s.text} initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 300, damping: 22, delay: 0.15 + i * 0.07 }}>
-            <button type="button" onClick={() => onSay(s.text)} className="focus-ring flex min-h-15 w-full cursor-pointer items-center gap-3 rounded-2xl border-2 border-[#ffc72c]/60 px-3 py-1 text-left font-display text-lg font-semibold transition-colors hover:bg-[#ffc72c] hover:text-coal active:scale-[.98]">
+            <button type="button" onClick={() => onSay({ text: s.text }, s.text)} className="focus-ring flex min-h-15 w-full cursor-pointer items-center gap-3 rounded-2xl border-2 border-[#ffc72c]/60 px-3 py-1 text-left font-display text-lg font-semibold transition-colors hover:bg-[#ffc72c] hover:text-coal active:scale-[.98]">
               <span className="block size-12 shrink-0">{s.food ? <FoodArt food={s.food} uid={`idea-${i}`} /> : <Rider />}</span>
               {s.text}
             </button>

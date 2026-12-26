@@ -50,7 +50,7 @@ class Menu:
         return {slug(n): n for n in sorted({food_name(d) for d in self.dataset.dishes})}
 
     @cached_property
-    def _centres(self) -> dict[str, Point]:
+    def centres(self) -> dict[str, Point]:
         return {
             city: city_centre(r for r in self.dataset.restaurants if r.city == city)
             for city in self.cities
@@ -72,15 +72,15 @@ class Menu:
         return [i for i in self.items if i.restaurant.city == city and not i.restaurant.is_open]
 
     def is_in_reach(self, city: str, home: Point) -> bool:
-        return distance_km(self._centres[city], home) <= self._furthest_home_km
+        return distance_km(self.centres[city], home) <= self._furthest_home_km
 
     def nearest_city(self, home: Point) -> str | None:
         """The city this place belongs to, if Twiggy delivers there."""
-        city = min(self.cities, key=lambda c: distance_km(self._centres[c], home))
+        city = min(self.cities, key=lambda c: distance_km(self.centres[c], home))
         return city if self.is_in_reach(city, home) else None
 
     def km_between(self, one: str, other: str) -> int:
-        return round(distance_km(self._centres[one], self._centres[other]))
+        return round(distance_km(self.centres[one], self.centres[other]))
 
     def travel_km(self, city: str, home: Point | None = None) -> dict[str, float]:
         """Kilometres to each restaurant from home, or from the city centre without an address."""
@@ -93,5 +93,5 @@ class Menu:
         return delivery_minutes(prep_minutes, km, self._speed)
 
     def km_from(self, restaurant: Restaurant, home: Point | None) -> float:
-        start = home or self._centres[restaurant.city]
+        start = home or self.centres[restaurant.city]
         return distance_km(start, Point(restaurant.lat, restaurant.lng))

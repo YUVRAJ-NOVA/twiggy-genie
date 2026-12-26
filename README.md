@@ -52,6 +52,8 @@ Sign in, tap the lamp and try:
 
 **Order with friends.** Tap **Order with friends** in the dabba, or tell Genie. Share the link, the QR code or a WhatsApp message. Friends need no account: a name, what they eat, what they must not have. Everyone sees only dishes that are safe for them and adds their own. You see who is ready, pay, and are the only one who says yes. The bill is split by person.
 
+**Right now.** Genie opens with one dish for this hour or this weather, and says why: "It is raining in Pune: Vada Pav". It is always safe for you, not what you had last time, and a tap shows the bill. The weather comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0, free for non-commercial use, no key). It is asked about the middle of each city, never about your address. Without an answer, Genie goes by the clock. The foods for each hour and sky are in `backend/twiggy/genie.toml`.
+
 **Take your time.** Say `mujhe kuch... umm... teekha`, and Genie waits: three dots mean "go on", a closing ring means "I am about to answer". `Ek minute` gives you more time. A hesitant `haan umm` orders nothing; Genie asks again.
 
 Tap a green tick to see the tool call behind it, with its input and time.
@@ -225,6 +227,7 @@ Database tests create a temporary schema and delete it afterwards, so your data 
 | `backend/twiggy/genie.py`, `genie.toml` | Genie: one turn of the chat, and its words |
 | `backend/twiggy/errands.py` | What Genie does besides food: orders in progress, profile, account |
 | `backend/twiggy/offers.py` | "Cheaper", "something else", how many, another city |
+| `backend/twiggy/weather.py` | Rain, heat or cold over each city |
 | `backend/twiggy/brains.py` | Which AI model answers, and what happens at a limit |
 | `backend/twiggy/private.py` | Keeps addresses from the AI, and passwords, cards and keys out of the chat |
 | `web/src/genie/ear/` | Decides when a spoken sentence is over. `pauses.json` has the words, `sound.worker.ts` runs the model for the sound |

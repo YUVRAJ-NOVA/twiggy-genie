@@ -14,10 +14,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from twiggy.accounts import Person
 from twiggy.dataset import Allergen
 from twiggy.db import user_scope
+from twiggy.explore import PlateDish
 from twiggy.language import Language
 from twiggy.private import Read
 from twiggy.safety import Diet, Rules
 from twiggy.tables import ChatMessageRow, ChatRow, UserRow
+from twiggy.weather import Sky, Weather
 
 LONGEST_ANSWER = timedelta(seconds=60)
 REMEMBERED = 20  # The last ten questions and answers.
@@ -225,8 +227,20 @@ class Idea(BaseModel):
     """For the picture."""
 
 
+class RightNow(BaseModel):
+    """One dish that fits this hour or this weather, with the reason."""
+
+    why: str
+    sky: Sky | None
+    """Empty: the clock is the reason, not the weather."""
+    dish: PlateDish
+
+
 class Usual(BaseModel):
     """What the page shows before the first message."""
 
     hello: str
+    weather: Weather | None = None
+    """Empty: nobody could tell. Then only the clock counts."""
+    now: RightNow | None = None
     starters: list[Idea]

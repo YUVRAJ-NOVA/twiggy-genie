@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 import { z } from "zod";
 import { ask } from "@/account/api";
-import { ALLERGENS, DIETS } from "@/kitchen/api";
+import { ALLERGENS, DIETS, dishSchema } from "@/kitchen/api";
 
 const stepSchema = z.object({
   tool: z.string(),
@@ -103,7 +103,11 @@ export function dataOf<K extends keyof Data>(message: GenieMessage, kind: K): Da
 }
 export const textOf = (message: GenieMessage) => message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
 
-const helloSchema = z.object({ hello: z.string(), starters: z.array(ideaSchema) });
+/** One dish for this hour or this weather. Without a sky, the clock is the reason. */
+const rightNowSchema = z.object({ why: z.string(), sky: z.enum(["rain", "hot", "cold", "mild"]).nullable(), dish: dishSchema });
+export type RightNow = z.infer<typeof rightNowSchema>;
+
+const helloSchema = z.object({ hello: z.string(), now: rightNowSchema.nullable(), starters: z.array(ideaSchema) });
 
 const partSchema = z.union([
   z.object({ type: z.literal("text"), text: z.string() }),

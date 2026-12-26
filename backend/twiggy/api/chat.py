@@ -79,7 +79,7 @@ async def hello(
     request: Request, counter: OpenCounter, city: City, diet: Diet = Diet.NONVEG
 ) -> Usual:
     """What Genie says to a visitor who is not signed in yet."""
-    return _genie(request).usual(counter, Rules(diet=diet, avoid=frozenset(), city=city))
+    return await _genie(request).usual(counter, Rules(diet=diet, avoid=frozenset(), city=city))
 
 
 @router.get("/chat")
@@ -93,7 +93,7 @@ async def conversation(
     chat, orders = await asyncio.gather(
         read_chat(engine, person), list_orders(engine, counter, person, count=3)
     )
-    usual = _genie(request).usual(counter, rules, orders)
+    usual = await _genie(request).usual(counter, rules, orders)
     return Conversation(**usual.model_dump(), messages=chat.messages if chat else [])
 
 

@@ -20,6 +20,7 @@ HOW YOU CHOOSE A DISH
 - They want to look ("show me", "what is good"): two or three dishes by id, and your favourite.
 - Something else instead of what is in the cart: use replace_dish_id. Another dish as well: just add it.
 - Nothing about food was said ("something nice", or "make it two" with nothing before it): ask_one_question once. Never twice in a row; then decide.
+- If they leave the choice to you, the time and the weather in the situation are good reasons: hot and fried in the rain, light and cool in the heat, warm and rich in the cold. Speak of the weather only if "weather" is there.
 - Nothing fits: say so plainly, with the reason, and name the nearest dish by id. Do not add it before they agree.
 - To add, swap or remove a dish of newest_order while it can still change, use add_to_cart with change_order_id.
 
@@ -189,24 +190,55 @@ empty_cart = "Cart emptied"
 change_profile = "Profile changed"
 
 # Shown before the first message, by the clock in India. The first entry whose time is not over counts.
-# Only ideas that find something for this person are shown, at most three.
+# "foods" are the names of the pictures, best for this time of day. Genie offers one that is safe for
+# this person. Only ideas that find something for this person are shown, at most three.
+[[meals]]
+until = 5
+hello = "Still hungry?"
+why = "For a late night"
+foods = ["veg-hakka-noodles", "egg-fried-rice", "schezwan-fried-rice", "chocolate-brownie", "dal-makhani", "millet-khichdi"]
+starters = ["The fastest food", "Something sweet", "Noodles", "Something mild", "Something spicy"]
 [[meals]]
 until = 11
 hello = "Good morning"
+why = "Good for breakfast"
+foods = ["idli-sambar", "medu-vada", "rava-upma", "aloo-paratha", "masala-dosa", "mysore-masala-dosa"]
 starters = ["Idli for breakfast", "Dosa in 30 minutes", "Something under ₹150", "Breakfast", "Something mild"]
 [[meals]]
 until = 16
 hello = "Lunch time"
+why = "A proper lunch"
+foods = ["veg-thali-coastal", "veg-dum-biryani", "hyderabadi-chicken-biryani", "paneer-biryani", "lemon-rice", "chole-bhature", "grilled-chicken-bowl"]
 starters = ["Biryani for me", "Lunch under ₹250", "Something mild", "Something spicy"]
 [[meals]]
 until = 19
 hello = "Chai time"
+why = "With your chai"
+foods = ["vada-pav", "dabeli", "bhel-puri", "pani-puri", "medu-vada", "sprouts-chaat", "pav-bhaji"]
 starters = ["Vada pav", "Chaat under ₹150", "Something sweet", "Something mild", "The fastest food", "Something spicy"]
 [[meals]]
 until = 23
 hello = "Good evening"
+why = "For dinner"
+foods = ["paneer-butter-masala", "butter-chicken", "kadai-paneer", "dal-makhani", "rogan-josh", "veg-dum-biryani", "chicken-kathi-roll"]
 starters = ["Dinner in 30 minutes", "Something spicy under ₹300", "Biryani for two", "Paneer for two", "Something mild"]
 [[meals]]
 until = 24
 hello = "Still hungry?"
+why = "For a late night"
+foods = ["veg-hakka-noodles", "egg-fried-rice", "schezwan-fried-rice", "chocolate-brownie", "dal-makhani", "millet-khichdi"]
 starters = ["The fastest food", "Something sweet", "Noodles", "Something mild", "Something spicy"]
+
+# The weather counts more than the clock. See weather.py for when it is hot or cold.
+[skies.rain]
+why = "It is raining in {city}"
+foods = ["vada-pav", "pav-bhaji", "medu-vada", "masala-dosa", "veg-manchurian", "chole-bhature", "aloo-paratha", "fish-fry", "chicken-kathi-roll", "dabeli"]
+starters = ["Vada pav", "Something hot and spicy"]
+[skies.hot]
+why = "Feels like {degrees}° in {city}"
+foods = ["rasmalai", "fruit-custard", "quinoa-salad", "sprouts-chaat", "bhel-puri", "lemon-rice", "paneer-tikka-salad", "idli-sambar"]
+starters = ["Something light", "Fruit custard"]
+[skies.cold]
+why = "Feels like {degrees}° in {city}"
+foods = ["dal-makhani", "millet-khichdi", "idli-sambar", "gulab-jamun", "rogan-josh", "butter-chicken", "veg-dum-biryani", "aloo-paratha"]
+starters = ["Dal makhani", "Gulab jamun"]

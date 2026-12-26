@@ -99,6 +99,8 @@ def database(database_server: None) -> Iterator[Settings]:
     asyncio.run(_run_sql(normal, f"CREATE SCHEMA {schema}"))
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("TWIGGY_DATABASE_SCHEMA", schema)
+        # Tests never ask the internet. test_weather.py brings its own sky.
+        patch.setenv("TWIGGY_WEATHER_URL", "")
         get_settings.cache_clear()
         settings = get_settings()
         try:

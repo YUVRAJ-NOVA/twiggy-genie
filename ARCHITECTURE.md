@@ -100,6 +100,8 @@ Phones give the microphone to one listener at a time, so there the model stays o
 
 **Genie works without its model.** Each model has its own free limit, so the next one takes over when one is used up. If none answers, the search results still come with a plain sentence, and ordering works as always.
 
+**A suggestion with a true reason.** Genie opens with one dish for this moment. Code chooses it, not the model: the weather counts more than the hour, then a food that was not in the last orders, then the rating. It passes the same safety check as every dish. "It is raining in Pune" appears only if the weather service said so and the dish is on the list for rain; otherwise the clock is the reason. One question to the service covers all six cities and is kept for 20 minutes. It may take 1.5 seconds at most, and if it fails the food does not wait. In a conversation the model gets the same fact, so "decide for me" can use it.
+
 **What goes to Google.** The message, the last few messages, the city, the budget, the cart and dishes. Never the saved name, email, address, diet, list of allergies, keys or a confirmation id. (If a dish that the model picks is refused, it does learn the reason.) `private.py` reads every message first. One about an address is handled by code alone, and later the model only learns that there was a private message. A password, a card number or a key is removed before the message is even saved. A password is typed only into its own form, which talks to the sign-in library. The model can open that form but never sees it. What someone writes in other words, for example a street without the word "address", can not be recognised and does reach the model.
 
 ## Decisions
