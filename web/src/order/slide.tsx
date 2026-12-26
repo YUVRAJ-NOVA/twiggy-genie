@@ -29,7 +29,7 @@ export function SlideToOrder({ words: say, busy, disabled, onOrder }: { words: s
     >
       <motion.span aria-hidden="true" style={{ width: gone }} className="absolute inset-y-0 left-0 bg-[#12803c]" />
       <span aria-hidden="true" className="absolute inset-x-6 bottom-4 border-t-3 border-dashed border-white/35" />
-      <motion.span style={{ opacity: words }} className="absolute inset-0 grid place-items-center pr-14 pb-3 pl-20 font-display text-xl font-bold">
+      <motion.span style={{ opacity: words }} className="absolute inset-0 grid place-items-center pr-14 pb-3 pl-20 font-display text-base font-bold whitespace-nowrap min-[360px]:text-xl">
         {busy ? "One moment…" : say}
       </motion.span>
       <svg viewBox="0 0 40 40" aria-hidden="true" className="absolute top-3 right-4 size-10">

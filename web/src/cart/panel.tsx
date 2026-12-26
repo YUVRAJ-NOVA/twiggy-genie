@@ -309,7 +309,7 @@ function Foot({ cart }: { cart: Cart }) {
   const more = changing ? total - changing.paid : 0;
   const setBill = useCartUi((s) => s.setBill);
   return (
-    <footer className="bg-coal px-5 pt-4 pb-5 font-display text-white">
+    <footer className="cart-foot bg-coal px-5 pt-4 pb-5 font-display text-white">
       <div className="flex items-end justify-between gap-4">
         <p className="text-5xl leading-none font-bold tabular-nums">₹{total}</p>
         {minutes !== null && <p className="text-2xl leading-none font-bold tabular-nums">{minutes} min</p>}

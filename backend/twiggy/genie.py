@@ -71,6 +71,7 @@ from twiggy.honest import (
     read_answer,
     read_command,
     read_quantity,
+    read_size,
     sentences,
 )
 from twiggy.kitchen import Counter
@@ -1008,7 +1009,11 @@ class Turn:
     async def _command(self) -> bool:
         """What code can do without a model, if the message is nothing else."""
         command = read_command(self.do.text, self.counter.words)
-        return bool(command and await self.errands.command(command)) or await self._how_many()
+        if command and await self.errands.command(command):
+            return True
+        if size := read_size(self.do.text, self.counter.words):
+            return await self.offers.size(size)
+        return await self._how_many()
 
     async def _how_many(self) -> bool:
         """ "Make it 1000", or a number after the question about the budget."""

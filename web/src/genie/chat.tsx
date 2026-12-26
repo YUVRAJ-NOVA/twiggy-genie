@@ -51,13 +51,15 @@ function Room({ onClose }: { onClose: () => void }) {
   const { data: profile } = useProfile();
   const [waiting, setWaiting] = useState<Wish | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  // Kept here, so words typed while the conversation loads are still there afterwards.
+  const draft = useState("");
   const known = !!id && !!profile?.allergens;
   const talk = useQuery({ queryKey: ["genie", id], enabled: known, queryFn: getConversation, gcTime: 0, staleTime: Infinity });
   const { city, diet } = useTaste();
   const hello = useQuery({ queryKey: ["hello", city, diet], enabled: !known, queryFn: () => getHello(city, diet), staleTime: 60_000 });
 
   if (known && talk.data) {
-    return <Talk key={id} before={talk.data.messages} hello={talk.data.hello} now={talk.data.now} starters={talk.data.starters} first={waiting} onClose={onClose} />;
+    return <Talk key={id} before={talk.data.messages} hello={talk.data.hello} now={talk.data.now} starters={talk.data.starters} first={waiting} draft={draft} onClose={onClose} />;
   }
   return (
     <>
@@ -78,6 +80,7 @@ function Room({ onClose }: { onClose: () => void }) {
         )}
       </Frame>
       <Composer
+        draft={draft}
         busy={known}
         onSay={(text) => {
           setWaiting({ said: { text }, shown: text });
@@ -103,7 +106,9 @@ const transport = new DefaultChatTransport<GenieMessage>({
   prepareSendMessagesRequest: ({ body }) => ({ body: body ?? {} }),
 });
 
-function Talk({ before, hello, now, starters, first, onClose }: { before: GenieMessage[]; hello: string; now: RightNow | null; starters: Idea[]; first: Wish | null; onClose: () => void }) {
+type Draft = [string, (text: string) => void];
+
+function Talk({ before, hello, now, starters, first, draft, onClose }: { before: GenieMessage[]; hello: string; now: RightNow | null; starters: Idea[]; first: Wish | null; draft: Draft; onClose: () => void }) {
   const client = useQueryClient();
   const fresh = useRef(false);
   const voice = useVoice((words, early) => say({ text: words, early }, withoutSounds(words), true));
@@ -178,7 +183,7 @@ function Talk({ before, hello, now, starters, first, onClose }: { before: GenieM
           {voice.problem}
         </p>
       )}
-      {voice.phase === "off" ? <Composer busy={busy} onSay={(text) => say({ text }, text)} onTalk={voice.start} /> : <TalkBar voice={voice} />}
+      {voice.phase === "off" ? <Composer draft={draft} busy={busy} onSay={(text) => say({ text }, text)} onTalk={voice.start} /> : <TalkBar voice={voice} />}
     </>
   );
 }
@@ -359,9 +364,8 @@ function Next({ message, onSay }: { message: GenieMessage; onSay: (text: string)
   );
 }
 
-function Composer({ busy, onSay, onTalk }: { busy: boolean; onSay: (text: string) => void; onTalk?: () => void }) {
+function Composer({ draft: [text, setText], busy, onSay, onTalk }: { draft: Draft; busy: boolean; onSay: (text: string) => void; onTalk?: () => void }) {
   const canTalk = useCanTalk();
-  const [text, setText] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
   // On a phone the keyboard would cover the first ideas.
   useEffect(() => {

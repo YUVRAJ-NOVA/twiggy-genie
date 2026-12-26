@@ -65,6 +65,9 @@ body {
   margin: auto;
 }
 .ask {
+  /* Above the shadow of the thali, which reaches a little below its box. */
+  position: relative;
+  z-index: 1;
   order: 3;
   width: 100%;
   max-width: 27rem;
@@ -137,6 +140,69 @@ body {
   .kitchen:has(.dock-bar) .plate { width: min(100%, calc(100svh - 235px)); }
 }
 
+/* ---------- screens that need their own rules ---------- */
+
+/* Tablets held upright: the thali leaves room for the bigger question under it. */
+@media (min-width: 560px) and (max-width: 899px) {
+  .kitchen:has(.dock-bar) .plate { width: min(100%, 100svh - 22vw - 412px, 640px); }
+}
+@media (min-width: 640px) and (max-width: 767px) {
+  .dock-card { width: 100%; }
+  .dock-card > fieldset:first-child { flex: 4; }
+  .dock-card > fieldset:last-child { flex: 7; }
+  label.dock-item, .dock-item { flex: 1 1 0; width: auto; min-width: 0; }
+}
+/* Very short phones: less air around the question, and Genie is only the lamp. */
+@media (max-width: 559px) and (max-height: 620px) {
+  .kitchen:has(.dock-bar) .plate { min-width: 155px; }
+  .word { height: 18vw; font-size: 28vw; }
+  .ask h1 + div { margin-top: 0.4rem; }
+  .ask h1 + div > div { height: 3.25rem; }
+  .dock-bars > .genie-bar { width: 4.5rem; padding: 0 0.5rem; }
+  .genie-words { display: none; }
+  .dock-bars { justify-content: flex-end; }
+}
+/* Phones on their side: the question on the left, the thali on the right, one low dock. */
+@media (min-width: 560px) and (max-height: 500px) {
+  .stage, .kitchen:has(.dock-bar) .stage {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    align-content: center;
+    align-items: center;
+    gap: 0 4vw;
+    min-height: calc(100svh - 68px);
+    padding: 0 max(4vw, env(safe-area-inset-right)) 4.75rem max(4vw, env(safe-area-inset-left));
+  }
+  .word { position: static; height: 10vw; margin: 0; font-size: 15vw; }
+  .plate, .kitchen:has(.dock-bar) .plate {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    width: calc(100svh - 168px);
+    min-width: 0;
+    margin: 0;
+  }
+  .ask { order: 0; align-self: start; max-width: none; padding: 0; text-align: left; }
+  .dock { flex-direction: row-reverse; align-items: stretch; bottom: 0; gap: 0.4rem; padding: 0.4rem; }
+  .dock-bars { width: auto; gap: 0.4rem; }
+  .dock-bars > .dock-bar { flex: none; width: 4.25rem; min-height: 3.25rem; padding: 0 0.4rem; justify-content: center; border-radius: 1.1rem; }
+  .dock-bars > .dock-bar > .text-left { display: none; }
+  .dock-card { flex: 0 1 auto; flex-direction: row; gap: 0.25rem; width: auto; padding: 0.25rem 0.5rem; border-radius: 1.1rem; }
+  label.dock-item, .dock-item { flex: 0 1 auto; width: auto; min-width: 2.6rem; min-height: 2.75rem; padding: 2px 4px; font-size: 11px; }
+}
+@media (max-height: 500px) {
+  .cart-foot { padding-block: 0.6rem; }
+  .cart-foot > :first-child > p { font-size: 1.75rem; }
+  .cart-foot > button { margin-top: 0.5rem; min-height: 2.75rem; }
+}
+/* Big desk screens and televisions: everything grows together. */
+@media (min-width: 2100px) {
+  html { font-size: clamp(16px, 0.78vw, 32px); }
+  .stage { max-width: 94rem; }
+  .word { left: max(3vw, 50vw - 47rem + 3vw); font-size: min(24vw, 44svh, 25rem); }
+  .plate { width: min(100%, calc(100svh - 11rem)); }
+}
+
 /* ---------- materials ---------- */
 
 .steel {
@@ -207,6 +273,54 @@ body {
     linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) / 2) no-repeat,
     conic-gradient(from -45deg at bottom, #000 90deg, #0000 0) bottom left / var(--tooth)
       calc(var(--tooth) / 2) repeat-x;
+}
+
+/* The dish lies half on the ticket. On a short screen it shrinks, so the choices stay in view. */
+.ticket-dish { --art: clamp(5rem, 24dvh, 11rem); }
+.ticket-art { position: relative; z-index: 10; width: var(--art); height: var(--art); margin: 0 auto calc(var(--art) * -0.45); }
+.ticket-long {
+  max-height: calc(100dvh - var(--art) * 0.55 - 1rem);
+  padding-top: calc(var(--art) * 0.45 + 0.6rem);
+  padding-bottom: 0;
+}
+/* Always in reach. The fade shows that there is more to scroll. */
+.ticket-end { position: sticky; bottom: 0; padding: 0.4rem 0 calc(1.25rem + var(--tooth) / 2); background: #fffdf8; }
+.ticket-end::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 1.25rem;
+  background: linear-gradient(#fffdf800, #fffdf8);
+  pointer-events: none;
+}
+/* Wide enough for two halves: the dish on the left, the choices on the right. */
+@media (min-width: 640px) {
+  .ticket-two { width: min(100vw - 2rem, 47rem); margin: auto; }
+  .ticket-two .ticket-art { margin-left: calc(25% - var(--art) / 2); }
+  .ticket-two .ticket-long { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.75rem; padding-inline: 1.75rem; }
+  .ticket-two .ticket-long { grid-template-rows: 1fr auto; }
+  .ticket-two .ticket-facts { grid-row: span 2; padding-bottom: 1.5rem; }
+  .ticket-two dd { font-size: clamp(1.3rem, 3.3vw, 1.7rem); }
+  .ticket-two .ticket-choices { margin-top: calc(var(--art) * -0.45 + 2.2rem); }
+}
+
+/* ---------- restaurants ---------- */
+
+/* The striped cloth over a shop window. */
+.awning {
+  height: 2.6rem;
+  background: linear-gradient(90deg, var(--cloth) 50%, #fffdf8 0) 0 0 / 3rem 100% round;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - 0.75rem) no-repeat,
+    radial-gradient(25% 100% at 25% 0, #000 97%, #0000) bottom left / 3rem 0.76rem round no-repeat,
+    radial-gradient(25% 100% at 75% 0, #000 97%, #0000) bottom left / 3rem 0.76rem round no-repeat;
+}
+/* Closed: the shutter is down. */
+.shutter { background: repeating-linear-gradient(#8f9a9e 0 0.55rem, #a9b4b8 0 0.62rem, #7f8a8e 0 0.7rem); }
+
+.menu-drawer { color: #1d1410; }
+@media (min-width: 640px) {
+  .menu-drawer { width: min(34rem, 100vw - 3rem); }
 }
 
 /* ---------- dabba ---------- */

@@ -11,8 +11,10 @@ ignore = [
   "lunch", "more", "else", "other", "different", "suggest", "recommend", "suggestion", "really", "very", "super", "most",
   "u", "ur", "r", "na", "plz", "pls", "im", "bro", "it", "this", "what", "how", "would", "should", "could", "about", "so",
   "ok", "now", "today", "tonight", "tell", "need", "got", "low", "high", "option", "options", "item", "items", "thing", "things", "mangwa", "mangwao", "me", "mein", "mujhe", "my", "near", "nice", "of", "on", "or", "order",
-  "please", "se", "some", "something", "the", "to", "wala", "want", "with", "ya",
+  "please", "se", "size", "some", "something", "the", "to", "wala", "want", "with", "ya",
 ]
+
+vague = ["something", "anything", "kuch", "koi", "some", "any"]
 
 # Real words that only look like something on the menu ("beer" is not "biryani").
 not_sold = ["beer", "bele", "bath", "fries"]
@@ -162,6 +164,22 @@ done = [
   '\b(?:order|cancel|book|save) (?:kar|ho) (?:diya|di|gaya|gayi)\b',
 ]
 
+
+# The sizes in the names of dishes: "masala dosa large", "bada paneer biryani".
+[sizes]
+large = "large"
+big = "large"
+bigger = "large"
+bada = "large"
+badi = "large"
+bade = "large"
+jumbo = "large"
+regular = "regular"
+normal = "regular"
+combo = "combo"
+combos = "combo"
+special = "special"
+spl = "special"
 
 # These can only make a search stricter than the person's own diet, never looser.
 [diets]

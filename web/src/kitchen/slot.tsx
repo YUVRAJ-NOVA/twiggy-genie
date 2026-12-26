@@ -70,7 +70,7 @@ export function Slot({
             transition={{ type: "spring", stiffness: 420, damping: 16 }}
           >
             <FoodArt food={shown.food} uid={`s${index}`} />
-            <span className="absolute -bottom-[7%] left-1/2 -translate-x-1/2 rounded-md bg-white px-1.5 text-[clamp(11px,2.7cqw,17px)] leading-[1.5] font-bold text-coal tabular-nums shadow-[1px_2px_0_#0003]">
+            <span className="absolute -bottom-[7%] left-1/2 -translate-x-1/2 rounded-md bg-white px-1.5 text-[clamp(11px,2.7cqw,1.07rem)] leading-[1.5] font-bold text-coal tabular-nums shadow-[1px_2px_0_#0003]">
               ₹{shown.price}
             </span>
           </motion.button>

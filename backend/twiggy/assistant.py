@@ -356,7 +356,8 @@ def build_mcp(services: Services, website: str) -> MCPServer:
                 max_length=LONGEST_TEXT,
                 description="Free text: a food, a cuisine or a restaurant name, for example "
                 '"paneer biryani", or a wish such as "light" or "cheap and tasty". Typos and Hindi '
-                "words are fine. Leave empty for the best dishes nearby.",
+                "words are fine, and so is a size: regular, large, combo or special. Leave empty "
+                "for the best dishes nearby.",
             ),
         ] = "",
         cuisine: Annotated[
@@ -479,6 +480,8 @@ def build_mcp(services: Services, website: str) -> MCPServer:
             cuisine=restaurant.cuisine,
             rating=restaurant.rating,
             is_open=restaurant.is_open,
+            open_hours=restaurant.open_hours,
+            price_band=restaurant.price_band,
             dishes=[] if notes else sorted(good, key=lambda d: (-d.rating, d.price)),
             not_for_you=[NotForYou(name=name, why=why) for name, why in blocked.items()],
             notes=notes,

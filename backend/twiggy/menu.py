@@ -2,17 +2,37 @@
 
 import re
 from dataclasses import dataclass
+from enum import StrEnum
 from functools import cached_property
 
 from twiggy.dataset import Dataset, Dish, Restaurant
 from twiggy.delivery import Point, city_centre, delivery_minutes, distance_km
 
-_SIZE = re.compile(r" \((?:Combo|Large|Regular|Special)\)$")
+
+class Size(StrEnum):
+    """The end of a dish name: "Masala Dosa (Large)". About one dish in four has none.
+
+    The data gives no order to them: a Large is as often cheaper than a Regular as it is dearer.
+    So nothing here may say what a size costs. Every choice shows its own price.
+    """
+
+    REGULAR = "regular"
+    LARGE = "large"
+    COMBO = "combo"
+    SPECIAL = "special"
+
+
+_SIZE = re.compile(rf" \(({'|'.join(Size)})\)$", re.IGNORECASE)
 
 
 def food_name(dish: Dish) -> str:
     """Masala Dosa (Large) and Masala Dosa are the same food."""
     return _SIZE.sub("", dish.name)
+
+
+def size_of(dish: Dish) -> Size | None:
+    found = _SIZE.search(dish.name)
+    return Size(found[1].lower()) if found else None
 
 
 def slug(name: str) -> str:
@@ -24,6 +44,7 @@ class Item:
     dish: Dish
     restaurant: Restaurant
     food: str  # The slug, for example "masala-dosa".
+    size: Size | None
 
 
 class Menu:
@@ -33,7 +54,7 @@ class Menu:
         self._furthest_home_km = furthest_home_km
         by_id = {r.id: r for r in dataset.restaurants}
         self.items = tuple(
-            Item(d, by_id[d.restaurant_id], slug(food_name(d))) for d in dataset.dishes
+            Item(d, by_id[d.restaurant_id], slug(food_name(d)), size_of(d)) for d in dataset.dishes
         )
 
     @cached_property

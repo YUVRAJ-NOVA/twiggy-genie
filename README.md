@@ -91,6 +91,8 @@ http://127.0.0.1:8000/api/search?city=Bengaluru&diet=veg&min_spice=3&max_price=3
 
 To teach it a new word, add a line to `backend/twiggy/words.toml`.
 
+**Sizes and menus.** "large masala dosa", "bada masala dosa" and "chaat combo" find that size. A dish shows every size its kitchen makes, with the price of each, and the other kitchens that make it. "Restaurants" under the search box lists all restaurants of the city with their whole menu. In Genie, "make it large" changes the dish in the cart.
+
 ## Get a test token
 
 ```bash

@@ -7,6 +7,7 @@ import { useChoices } from "@/account/choices";
 import { useMyTaste } from "@/account/profile-keeper";
 import { FoodArt } from "@/food/food-art";
 import { ALLERGEN_LABEL, DIET_LABEL, search, type Allergen, type Found, type PlateDish } from "./api";
+import { SIZE_LABEL } from "./sizes";
 import { useTaste } from "./store";
 
 const TRY = ["panner", "something sweet", "spicy, no peanuts", "cheap under 100"];
@@ -17,25 +18,25 @@ const ASK_AFTER = 120;
 const BAD_NEWS_AFTER = 700;
 
 export function SearchBox({ text, onChange }: { text: string; onChange: (text: string) => void }) {
-  const form = useRef<HTMLFormElement>(null);
+  const top = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
   function change(next: string) {
     // Bring the box to the top, so results are not hidden behind the dock.
-    if (!text && next) form.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    if (!text && next) top.current?.scrollIntoView({ block: "start", behavior: "smooth" });
     onChange(next);
   }
 
   return (
     <>
+      <div ref={top} className="mt-8 scroll-mt-3" />
       <form
-        ref={form}
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
           input.current?.blur(); // Closes the phone keyboard.
         }}
-        className="sticky top-3 z-20 mt-8 max-w-3xl scroll-mt-3"
+        className="sticky top-3 z-20 max-w-3xl"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true" className="absolute top-1/2 left-5 size-7 -translate-y-1/2 text-coal">
           <path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM15.5 15.5 21 21" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
@@ -54,7 +55,7 @@ export function SearchBox({ text, onChange }: { text: string; onChange: (text: s
           autoCorrect="off"
           spellCheck={false}
           enterKeyHint="search"
-          className="focus-ring h-16 w-full rounded-full bg-white pr-16 pl-15 font-display text-xl font-semibold text-coal shadow-[0_10px_30px_#000a] placeholder:text-coal/55 sm:h-18 sm:text-2xl"
+          className="focus-ring h-16 w-full rounded-full bg-white pr-16 pl-15 font-display text-lg font-semibold text-coal shadow-[0_10px_30px_#000a] placeholder:text-coal/55 min-[360px]:text-xl sm:h-18 sm:text-2xl"
         />
         {text && (
           <button
@@ -155,6 +156,7 @@ function heard({ understood: u }: Found) {
   const what = dishWords(u);
   return [
     what && what[0].toUpperCase() + what.slice(1),
+    u.size && SIZE_LABEL[u.size],
     u.diet && DIET_LABEL[u.diet],
     u.spicy === null ? null : u.spicy ? "Spicy" : "Not spicy",
     ...u.avoid.map((a) => `No ${ALLERGEN_LABEL[a].toLowerCase()}`),

@@ -1,28 +1,48 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useMyTaste } from "@/account/profile-keeper";
 import { BigButton } from "@/account/sheet";
 import { Amount } from "@/cart/panel";
 import { useCart, usePutDish } from "@/cart/use-cart";
 import { FoodArt } from "@/food/food-art";
-import { ALLERGEN_LABEL, DIET_LABEL, type PlateDish } from "./api";
+import { ALLERGEN_LABEL, DIET_LABEL, getMenu, type PlateDish } from "./api";
 import { AllergenIcon } from "./icons";
+import { Star } from "./shop";
+import { SizeCards } from "./sizes";
 import { useTaste } from "./store";
 
 /** The kitchen ticket. The backend already refused unsafe dishes; this shows what was checked. */
 export function Ticket({
-  dish,
+  dish: first,
   onClose,
+  onMenu,
   onSwap,
 }: {
   dish: PlateDish;
   onClose: () => void;
+  onMenu: (restaurant: string) => void;
   onSwap?: () => void;
 }) {
   const box = useRef<HTMLDialogElement>(null);
   const { diet, avoid } = useTaste();
   const cart = useCart();
   const put = usePutDish();
+  const taste = useMyTaste();
+  /** Another size, or the same food from another kitchen. */
+  const [dish, setDish] = useState(first);
+  const { data: menu, isError } = useQuery({
+    queryKey: ["menu", taste, dish.id],
+    queryFn: () => getMenu(taste, dish.id),
+    placeholderData: keepPreviousData,
+  });
+  const here = menu?.name === dish.restaurant ? menu : undefined;
+  const sizes = here?.foods.find((f) => f.food === dish.food)?.choices ?? [];
+  const others = here?.elsewhere ?? [];
+  // Until the answer is here, keep the room for it. Most dishes have a choice.
+  const waiting = !menu && !isError;
+  const two = waiting || sizes.length > 1 || others.length > 0;
   const inCart = cart?.lines.find((l) => l.dish_id === dish.id && !l.eater)?.quantity ?? 0;
   useEffect(() => {
     if (!box.current?.open) box.current?.showModal();
@@ -41,12 +61,12 @@ export function Ticket({
       onClose={onClose}
       onClick={(e) => e.target === box.current && box.current.close()}
       aria-label={dish.name}
-      className="ticket-dialog"
+      className={`ticket-dialog ticket-dish ${two ? "ticket-two" : ""}`}
     >
-      <div className="pointer-events-none relative z-10 mx-auto -mb-20 size-44 drop-shadow-[4px_8px_0_#0003]">
+      <div className="ticket-art pointer-events-none drop-shadow-[4px_8px_0_#0003]">
         <FoodArt food={dish.food} uid="ticket" />
       </div>
-      <div className="ticket relative px-6 pt-24">
+      <div className="ticket ticket-long no-scrollbar relative overflow-x-clip overflow-y-auto px-5 min-[380px]:px-6">
         <button
           type="button"
           onClick={() => box.current?.close()}
@@ -55,18 +75,33 @@ export function Ticket({
         >
           ×
         </button>
+        <div className="ticket-facts min-w-0">
         <h2 className="text-center font-display text-2xl leading-tight font-bold text-balance">{dish.name}</h2>
-        <p className="mt-0.5 text-center text-[#66625c]">{dish.restaurant}</p>
+        <button
+          type="button"
+          onClick={() => {
+            box.current?.close();
+            onMenu(dish.id);
+          }}
+          aria-label={`${dish.restaurant}, see the menu`}
+          className="focus-ring mx-auto flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-3 font-display font-semibold underline decoration-2 underline-offset-4 hover:bg-black/5"
+        >
+          {dish.restaurant}
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 shrink-0">
+            <path d="M8 4l8 8-8 8" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
 
-        <dl className="mt-5 grid grid-cols-3 border-y-2 border-dashed border-[#d8d2c8] py-3 text-center font-display">
+        <dl className="mt-2 grid grid-cols-4 border-y-2 border-dashed border-[#d8d2c8] py-3 text-center font-display">
           {[
             [`₹${dish.price}`, "to pay"],
             [`${dish.minutes}`, "minutes"],
             [`${dish.spice}/5`, "spicy"],
+            [<Star key="s">{dish.rating.toFixed(1)}</Star>, "rated"],
           ].map(([big, small]) => (
-            <div key={small} className="flex flex-col-reverse">
+            <div key={String(small)} className="flex flex-col-reverse">
               <dt className="text-sm text-[#66625c]">{small}</dt>
-              <dd className="text-3xl font-bold tabular-nums">{big}</dd>
+              <dd className="flex justify-center text-2xl font-bold tabular-nums min-[380px]:text-[1.7rem]">{big}</dd>
             </div>
           ))}
         </dl>
@@ -97,7 +132,36 @@ export function Ticket({
           </div>
         )}
 
-        <div className="mt-5 flex flex-col gap-2">
+        </div>
+
+        <div className="ticket-choices min-w-0">
+          {waiting && <div aria-hidden="true" className="mt-3 h-21 animate-pulse rounded-2xl bg-[#f1ece2]" />}
+          {sizes.length > 1 && <SizeCards choices={sizes} picked={dish.id} onPick={setDish} />}
+        {others.length > 0 && (
+          <div className="mt-4">
+            <h3 className="font-display font-semibold">Also made by</h3>
+            <ul className="no-scrollbar -mx-5 mt-1.5 flex gap-2 overflow-x-auto px-5 py-1 min-[380px]:-mx-6 min-[380px]:px-6 min-[640px]:mx-0 min-[640px]:flex-wrap min-[640px]:px-0">
+              {others.map((d) => (
+                <li key={d.id}>
+                  <button
+                    type="button"
+                    onClick={() => setDish(d)}
+                    className="focus-ring min-h-14 cursor-pointer rounded-2xl bg-[#f1ece2] px-3.5 py-2 text-left font-display leading-tight whitespace-nowrap transition-transform active:scale-[.96]"
+                  >
+                    <span className="block font-semibold">{d.restaurant}</span>
+                    <span className="flex items-center gap-2 text-[#5d574e] tabular-nums">
+                      ₹{d.price} · {d.minutes} min · <Star>{d.rating.toFixed(1)}</Star>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        </div>
+
+        <div className="ticket-end mt-3 flex flex-col gap-2">
           {inCart > 0 ? (
             <div className="flex min-h-13 items-center justify-between gap-3">
               <span className="font-display text-lg font-semibold">In your dabba</span>

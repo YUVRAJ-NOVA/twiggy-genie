@@ -36,6 +36,11 @@ export const dishSchema = z.object({
 });
 export type PlateDish = z.infer<typeof dishSchema>;
 
+export const SIZES = ["regular", "large", "combo", "special"] as const;
+/** The size is part of the name in the data. About one dish in four has none. */
+const choiceSchema = dishSchema.extend({ size: z.enum(SIZES).nullable() });
+export type Choice = z.infer<typeof choiceSchema>;
+
 const plateSchema = z.object({ dishes: z.array(dishSchema), exact_spice: z.boolean() });
 
 const foodSchema = z.object({
@@ -46,6 +51,28 @@ const foodSchema = z.object({
   from_price: z.number().nullable(),
 });
 export type FoodCard = z.infer<typeof foodSchema>;
+
+const restaurantSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  cuisine: z.string(),
+  rating: z.number(),
+  open_hours: z.string(),
+  price_band: z.number(),
+  is_open: z.boolean(),
+  distance_km: z.number(),
+});
+export type RestaurantFacts = z.infer<typeof restaurantSchema>;
+const restaurantCardSchema = restaurantSchema.extend({ dishes: z.number(), pictures: z.array(z.string()) });
+export type RestaurantCard = z.infer<typeof restaurantCardSchema>;
+
+const menuSchema = restaurantSchema.extend({
+  foods: z.array(
+    foodSchema.omit({ from_price: true }).extend({ choices: z.array(choiceSchema) }),
+  ),
+  elsewhere: z.array(choiceSchema),
+});
+export type Menu = z.infer<typeof menuSchema>;
 
 const foundSchema = z.object({
   name: z.string(),
@@ -71,6 +98,7 @@ const searchSchema = z.object({
     max_minutes: z.number().nullable(),
     sort: z.enum(["best", "cheapest", "fastest", "spiciest", "top_rated"]).nullable(),
     light: z.boolean(),
+    size: z.enum(SIZES).nullable(),
     unknown_words: z.array(z.string()),
     diet: z.enum(DIETS).nullable(),
     spicy: z.boolean().nullable(),
@@ -103,6 +131,10 @@ async function get<T>(path: string, schema: z.ZodType<T>, { home, ...taste }: Ta
 
 export const getPlate = (taste: Taste, extra: Extra) => get("/api/plate", plateSchema, taste, extra);
 export const getFoods = (taste: Taste) => get("/api/foods", z.array(foodSchema), taste);
+
+export const getRestaurants = (taste: Taste) => get("/api/restaurants", z.array(restaurantCardSchema), taste);
+/** The whole menu of a restaurant, or of the restaurant that makes this dish. */
+export const getMenu = (taste: Taste, id: string) => get(`/api/menu/${id}`, menuSchema, taste);
 
 /** `all` brings every match instead of the best few. */
 export const search = (taste: Taste, text: string, all: boolean, signal: AbortSignal) =>

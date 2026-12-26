@@ -19,6 +19,7 @@ WISHES = {
     Limit.MINUTES: "fast delivery",
     Limit.RATING: "a high rating",
     Limit.SPICE: "this spice level",
+    Limit.SIZE: "this size",
 }
 
 
@@ -79,6 +80,9 @@ class MenuView(BaseModel):
     cuisine: str
     rating: float
     is_open: bool
+    open_hours: str
+    price_band: int
+    """1 is simple, 4 is expensive. The prices of the dishes are exact."""
     dishes: list[DishView]
     not_for_you: list[NotForYou]
     """On the menu, but blocked for this person. They cannot be added."""

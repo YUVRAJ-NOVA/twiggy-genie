@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from twiggy.dataset import Allergen, VegType
 from twiggy.delivery import Point
-from twiggy.menu import Item, Menu
+from twiggy.menu import Item, Menu, Size
 from twiggy.policies import Policies
 from twiggy.safety import Diet, fits_diet, is_safe
 from twiggy.spelling import plain
@@ -59,6 +59,7 @@ class Limit(StrEnum):
     MINUTES = "max_minutes"
     RATING = "min_rating"
     SPICE = "spice"
+    SIZE = "size"
 
 
 class FoundDish(BaseModel):
@@ -107,6 +108,7 @@ class Understood(BaseModel):
     max_minutes: int | None
     sort: Sort | None
     light: bool
+    size: Size | None
 
 
 class Suggestion(BaseModel):
@@ -213,6 +215,7 @@ class Searcher:
                 max_minutes=meaning.max_minutes,
                 sort=meaning.sort,
                 light=meaning.light,
+                size=meaning.size,
             ),
             hidden_for_safety=_hidden(wanted, ask.diet, avoid),
             similar_restaurants=[_name(r) for r in meaning.similar_restaurants],
@@ -287,6 +290,8 @@ class Searcher:
             tests[Limit.MINUTES] = lambda i: self._menu.minutes(i, km) <= minutes
         if (rating := ask.min_rating) is not None:
             tests[Limit.RATING] = lambda i: i.dish.rating >= rating
+        if (size := meaning.size) is not None:
+            tests[Limit.SIZE] = lambda i: i.size == size
         low, high = self._spice(ask, meaning)
         if low is not None or high is not None:
             tests[Limit.SPICE] = lambda i: (
@@ -346,16 +351,20 @@ class Searcher:
         """Safe dishes that miss the fewest limits, and of those, the most similar foods."""
         if not tests:
             return []
-        numbers = [t for limit, t in tests.items() if limit not in (Limit.TEXT, Limit.CUISINE)]
+        words = (Limit.TEXT, Limit.CUISINE, Limit.SIZE)
+        numbers = [t for limit, t in tests.items() if limit not in words]
+        right_size = tests.get(Limit.SIZE, lambda _: True)
         cuisines = meaning.cuisines | {
             i.restaurant.cuisine for i in self._menu.items if i.food in meaning.foods
         }
 
-        def far(item: Item) -> tuple[int, int, bool]:
+        def far(item: Item) -> tuple[int, int, bool, bool]:
             return (
                 sum(not t(item) for t in numbers),
                 -self.reader.likeness(item.food, meaning.foods),
                 item.restaurant.cuisine not in cuisines,
+                # Another size of the same dosa is nearer than a large something else.
+                not right_size(item),
             )
 
         ordered = {i.dish.id: far(i) for i in safe if i.food not in meaning.not_foods}
@@ -410,8 +419,11 @@ class Searcher:
         self, group: list[Item], km: dict[str, float], count: int, tests: dict[Limit, Test]
     ) -> FoundRestaurant:
         r = group[0].restaurant
-        # The same dish can be listed twice at different prices. Show the best one of each name.
+        # The same dish can be listed twice at different prices. The best one of each name comes
+        # first, and the others only if there is room for everything.
         unique = _first_of_each(group, lambda i: i.dish.name)
+        chosen = {i.dish.id for i in unique}
+        unique += [i for i in group if i.dish.id not in chosen]
         return FoundRestaurant(
             id=r.id,
             name=r.name,

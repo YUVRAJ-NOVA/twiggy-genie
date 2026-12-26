@@ -82,6 +82,10 @@ async def check(site: str, report: Report) -> None:
         hello = (await web.get("/api/hello?city=Bengaluru&diet=veg")).json()
         sky, now = hello.get("weather"), hello.get("now") or {"dish": {}}
         about = f"{sky['sky']}, feels like {sky['feels_like']}°" if sky else "no answer"
+        shops = (await web.get("/api/restaurants?city=Bengaluru&diet=veg")).json()
+        menu = (await web.get(f"/api/menu/{shops[0]['id']}?city=Bengaluru&diet=nonveg")).json()
+        dishes = sum(len(f["choices"]) for f in menu["foods"])
+        report.add(dishes == 25, f"{len(shops)} restaurants, {dishes} dishes at {menu['name']}")
         report.add(sky, f"The weather in Bengaluru: {about}")
         report.add(now["dish"].get("name"), f"Genie offers {now['dish'].get('name')}")
         await check_sign_in_for_apps(site, web, report)

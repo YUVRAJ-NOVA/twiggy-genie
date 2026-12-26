@@ -5,6 +5,7 @@ import { useState } from "react";
 import { FoodArt } from "@/food/food-art";
 import { ALLERGEN_LABEL, type FoodCard, type PlateDish } from "./api";
 import { Lid } from "./icons";
+import { Restaurants } from "./restaurants";
 import { Results, SearchBox } from "./search";
 import { useTaste } from "./store";
 
@@ -13,13 +14,16 @@ export function Counter({
   foods,
   onPick,
   onOpen,
+  onMenu,
 }: {
   foods: FoodCard[];
   onPick: (food: string) => void;
   onOpen: (dish: PlateDish) => void;
+  onMenu: (restaurant: string) => void;
 }) {
   const { diet, city } = useTaste();
   const [text, setText] = useState("");
+  const [by, setBy] = useState<"food" | "restaurant">("food");
   const [asked, setAsked] = useState<string | null>(null);
   const safe = foods.filter((f) => !f.blocked).length;
 
@@ -57,7 +61,27 @@ export function Counter({
         {text.trim() ? (
           <Results key={city} text={text} onChange={setText} onOpen={onOpen} />
         ) : (
-        <ul className="mt-10 grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-5 sm:gap-x-7 lg:grid-cols-7">
+        <>
+        <div role="group" aria-label="Browse by" className="mt-8 flex w-fit rounded-full bg-white/10 p-1 font-display text-lg font-semibold">
+          {(["food", "restaurant"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={by === k}
+              onClick={() => setBy(k)}
+              className={`focus-ring relative min-h-11 cursor-pointer rounded-full px-5 transition-colors ${by === k ? "text-coal" : "text-white"}`}
+            >
+              {by === k && (
+                <motion.span layoutId="browse-by" className="absolute inset-0 rounded-full bg-[#ffc72c]" transition={{ type: "spring", stiffness: 480, damping: 34 }} />
+              )}
+              <span className="relative">{k === "food" ? "Foods" : "Restaurants"}</span>
+            </button>
+          ))}
+        </div>
+        {by === "restaurant" ? (
+          <Restaurants onOpen={onMenu} />
+        ) : (
+        <ul className="mt-8 grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-5 sm:gap-x-7 lg:grid-cols-7">
           {foods.map((f, i) => (
             <li key={f.food}>
               <motion.button
@@ -104,6 +128,8 @@ export function Counter({
             </li>
           ))}
         </ul>
+        )}
+        </>
         )}
       </div>
     </section>

@@ -12,6 +12,7 @@ from rapidfuzz import fuzz, process
 
 from twiggy.assistant_views import DishView
 from twiggy.language import in_english_letters
+from twiggy.menu import Size
 from twiggy.understand import Claims, Words
 
 _DISH = re.compile(r"[\[(]*\b(D\d{4})\b[\])]*", re.IGNORECASE)
@@ -104,6 +105,18 @@ def read_quantity(said: str, words: Words) -> int | None:
         elif t not in words.around_a_quantity:
             return None
     return numbers[0] if len(numbers) == 1 and numbers[0] > 0 else None
+
+
+def read_size(said: str, words: Words) -> Size | None:
+    """ "Make it large", "bada kar do". Nothing if the message is about anything else as well."""
+    sizes = set()
+    around = words.around_a_quantity | words.ignore
+    for t in _tokens(said, words):
+        if t in words.sizes:
+            sizes.add(words.sizes[t])
+        elif t in words.not_before | words.vague or t not in around:
+            return None
+    return sizes.pop() if len(sizes) == 1 else None
 
 
 def _tokens(said: str, words: Words) -> list[str]:

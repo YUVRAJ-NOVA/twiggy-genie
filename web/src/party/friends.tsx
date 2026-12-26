@@ -62,7 +62,7 @@ function Open({ party, busy, run }: { party: Party; busy: boolean; run: (what: P
               setCopied((await hand(invite)) === "copied");
               setTimeout(() => setCopied(false), 2500);
             }}
-            className="focus-ring min-h-11 w-full cursor-pointer rounded-full bg-[#ffc72c] px-4 text-lg font-bold text-coal active:scale-[.97]"
+            className="focus-ring min-h-11 w-full cursor-pointer rounded-full bg-[#ffc72c] px-2 text-base font-bold whitespace-nowrap text-coal active:scale-[.97] min-[360px]:px-4 min-[360px]:text-lg"
           >
             {copied ? "Copied ✓" : "Share the link"}
           </button>

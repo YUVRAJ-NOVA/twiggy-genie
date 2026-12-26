@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from twiggy.accounts import read_profile
 from twiggy.assistant_views import DishView, dish_view
 from twiggy.chats import Open
+from twiggy.menu import Size
 from twiggy.safety import is_safe
 from twiggy.search import Search
 from twiggy.understand import Sort
@@ -148,6 +149,42 @@ class Offers:
             ),
             Open(kind="most", dish={**dish, "quantity": most}),
         )
+
+    async def size(self, wanted: Size) -> bool:
+        """ "Make it large" is about the one dish in the cart. False if it is not clear which."""
+        turn, menu = self.turn, self.turn.counter.menu
+        cart, _ = await turn.use("view_cart", quiet=True)
+        mine = [x for x in cart["lines"] if not x.get("for_a_friend")]
+        if len(mine) != 1 or mine[0]["dish_id"] not in menu.by_id:
+            return False
+        now = menu.by_id[mine[0]["dish_id"]]
+        name = menu.foods[now.food]
+        if now.size is wanted:
+            if await turn.bill():
+                turn.say_line("already_this_size", size=wanted)
+            return True
+        await self._find_home()
+        same = [d for d in self._look(name) if self._food(d.dish_id) == now.food]
+        here = [d for d in same if menu.by_id[d.dish_id].restaurant.id == now.restaurant.id]
+        right = [d for d in here if menu.by_id[d.dish_id].size is wanted]
+        if right:
+            # Everything that is dearer, cheaper or hotter now stands in the new bill.
+            await turn.put(
+                dish_id=right[0].dish_id,
+                quantity=mine[0]["quantity"],
+                replace_dish_id=now.dish.id,
+            )
+            return True
+        elsewhere = [d for d in same if menu.by_id[d.dish_id].size is wanted]
+        others = elsewhere or [d for d in here if d.dish_id != now.dish.id]
+        turn.offer(others[:SHOWN])
+        turn.say_line(
+            "size_elsewhere" if elsewhere else "no_such_size",
+            restaurant=now.restaurant.name,
+            size=wanted,
+            name=name,
+        )
+        return True
 
     # ---------- restaurants ----------
 

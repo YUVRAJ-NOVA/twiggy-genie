@@ -10,6 +10,7 @@ import { Counter } from "./counter";
 import { Dock } from "./dock";
 import { HEAT } from "./heat";
 import { HeatSlider } from "./heat-slider";
+import { MenuDrawer } from "./menu";
 import { useRemembered, useTaste } from "./store";
 import { Thali } from "./thali";
 import { Ticket } from "./ticket";
@@ -30,6 +31,7 @@ export function Kitchen() {
   const taste = useMyTaste();
   const [seed, setSeed] = useState(1);
   const [open, setOpen] = useState<{ dish: PlateDish; onPlate: boolean } | null>(null);
+  const [menuOf, setMenuOf] = useState<string | null>(null);
   const onPlate = useRef<(PlateDish | null | undefined)[]>(waiting);
   const change = useRef<{ all?: boolean; swap?: PlateDish }>({});
 
@@ -151,7 +153,7 @@ export function Kitchen() {
       </main>
 
       {foods.data && (
-        <Counter foods={foods.data} onPick={pickFood} onOpen={(dish) => setOpen({ dish, onPlate: false })} />
+        <Counter foods={foods.data} onPick={pickFood} onOpen={(dish) => setOpen({ dish, onPlate: false })} onMenu={setMenuOf} />
       )}
       <Dock />
 
@@ -160,6 +162,7 @@ export function Kitchen() {
           key={open.dish.id}
           dish={open.dish}
           onClose={() => setOpen(null)}
+          onMenu={setMenuOf}
           onSwap={
             open.onPlate
               ? () => {
@@ -168,6 +171,14 @@ export function Kitchen() {
                 }
               : undefined
           }
+        />
+      )}
+      {menuOf && (
+        <MenuDrawer
+          key={`menu-${menuOf}`}
+          id={menuOf}
+          onClose={() => setMenuOf(null)}
+          onPick={(dish) => setOpen({ dish, onPlate: false })}
         />
       )}
     </div>

@@ -17,7 +17,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict
 
 from twiggy.dataset import Allergen, Restaurant
-from twiggy.menu import Menu
+from twiggy.menu import Menu, Size
 from twiggy.safety import Diet
 from twiggy.spelling import Speller, plain
 
@@ -91,6 +91,9 @@ class Words(BaseModel):
     not_an_address: frozenset[str]
     place_words: frozenset[str]
     not_a_place: frozenset[str]
+    sizes: dict[str, Size]
+    vague: frozenset[str]
+    """ "Something special" does not ask for the size "Special"."""
     diets: dict[str, Diet]
     diet_names: dict[str, Diet]
     city_names: dict[str, str]
@@ -164,6 +167,7 @@ class Meaning:
     cannot_check: tuple[str, ...] = ()
     max_price: int | None = None
     max_minutes: int | None = None
+    size: Size | None = None
 
     @property
     def sort(self) -> Sort | None:
@@ -282,7 +286,7 @@ class Reader:
         if only.isdecimal() and (number := int(only[:12])) >= self._cheapest:
             # Just "300" is a budget. A smaller number, such as "2", could mean anything.
             rest, limits = "", replace(limits, max_price=min(number, 10**6))
-        tokens = _tokens(rest, typing=typing)
+        tokens, size = self._read_size(_tokens(rest, typing=typing))
         here, similar, tokens = self._read_restaurant(tokens, city)
         meaning, wanted = self._read_wishes(self._join(tokens), limits)
         meaning = self._read_menu_words(meaning, wanted)
@@ -291,7 +295,30 @@ class Reader:
             here = self._restaurants_with([w.token for group in wanted for w in group], city)
             if here:
                 meaning = replace(meaning, unknown=(), all_words_matched=True)
-        return replace(meaning, restaurants=here, similar_restaurants=similar)
+        # "Something special" is not a size. "Special masala dosa" is.
+        about = here or similar or meaning.foods or meaning.cuisines
+        return replace(
+            meaning,
+            restaurants=here,
+            similar_restaurants=similar,
+            size=size if about else None,
+        )
+
+    def _read_size(self, tokens: list[Token]) -> tuple[list[Token], Size | None]:
+        """Takes "large" out of "large masala dosa". A "no" before it goes as well."""
+        sizes = self._words.sizes
+        size: Size | None = None
+        rest: list[Token] = []
+        for token in tokens:
+            growing = token.unfinished and len(token.word) > 2 and not self._find(token)
+            if token.word in sizes:
+                if rest and rest[-1].word in self._words.not_before:
+                    rest.pop()
+                else:
+                    size = sizes[token.word]
+            elif not (growing and any(s.startswith(token.word) for s in sizes)):
+                rest.append(token)
+        return rest, size
 
     def _read_limits(self, text: str) -> tuple[str, Meaning]:
         """ "under 300", "300 ke andar", "₹300", "in 30 min"."""

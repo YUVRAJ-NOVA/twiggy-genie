@@ -47,6 +47,8 @@ def sound(word: str) -> str:
 
 def _roman(match: re.Match[str]) -> str:
     text: str = sanscript.transliterate(match[0], sanscript.DEVANAGARI, sanscript.OPTITRANS)
+    # The dot under a letter is written as ".D", which would cut the word in two.
+    text = text.replace(".", "")
     # A final short "a" is written in Hindi but not spoken: "panIra" is said "panir".
     text = re.sub("(?<=[^AIUaeiou])a$", "", text)
     return re.sub("m(?=[bcdfgjklpstvhn]|$)", "n", re.sub("M", "n", text).lower())
