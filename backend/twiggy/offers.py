@@ -50,7 +50,7 @@ class Offers:
                 city=rules.city,
                 diet=rules.diet,
                 avoid=rules.avoid | set(turn.chat.memory.avoid),
-                text=text,
+                text=turn.without(text),
                 **{**ALL, **self._home, **limits},
             )
         )

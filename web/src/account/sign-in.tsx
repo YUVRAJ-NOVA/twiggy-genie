@@ -17,6 +17,7 @@ const PROBLEMS: Record<string, string> = {
   INVALID_EMAIL: "Check the email address.",
   INVALID_PASSWORD: "The password is wrong.",
   PASSWORD_COMPROMISED: "This password was stolen from another website before. Choose a different one.",
+  SHARED_ACCOUNT: "This is a shared test account. Make your own to change this.",
   PASSWORD_TOO_SHORT: `Use at least ${SHORTEST_PASSWORD} letters or numbers.`,
 };
 

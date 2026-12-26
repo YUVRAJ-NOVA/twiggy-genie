@@ -1,9 +1,11 @@
 import "server-only";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { betterAuth } from "better-auth";
+import { createAuthMiddleware } from "better-auth/api";
 import { Pool } from "pg";
 import { refuseLeakedPasswords } from "./leaked-password";
 import { authOptions } from "./options";
+import { keepSharedLogins } from "./shared";
 
 function required(name: string): string {
   const value = process.env[name]?.trim();
@@ -28,7 +30,12 @@ function create() {
     baseURL: site,
     secret: required("TWIGGY_AUTH_SECRET"),
     trustedOrigins: process.env.NODE_ENV === "development" ? [site, "http://127.0.0.1:3000"] : [site],
-    hooks: { before: refuseLeakedPasswords },
+    hooks: {
+      before: createAuthMiddleware(async (context) => {
+        await keepSharedLogins(context);
+        await refuseLeakedPasswords(context);
+      }),
+    },
     database: new Pool({ connectionString: databaseUrl(), max: 5 }),
   });
 }

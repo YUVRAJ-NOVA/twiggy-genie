@@ -1,12 +1,82 @@
 # Architecture
 
-This file grows with the project and describes only what exists now.
+How Twiggy Genie works, and why it was built this way.
 
+## The parts
+
+```mermaid
+flowchart LR
+  person([Person in a browser]) --> web
+  app([Claude, ChatGPT or another AI app]) -->|/mcp, after sign-in| web
+  friend([Friend with a link]) --> web
+  subgraph vercel [Vercel, Singapore]
+    web[Next.js website<br/>pages, sign-in, one public address]
+    subgraph api [FastAPI backend, private]
+      mcp[MCP server<br/>8 tools]
+      genie[Genie<br/>one turn of the chat]
+      rules[Search, cart, bill, orders<br/>safety rules]
+    end
+  end
+  web --> mcp & genie & rules
+  genie -->|the same tools| mcp
+  mcp --> rules
+  rules --> db[(Postgres on Neon<br/>row-level security, triggers)]
+  db -.->|NOTIFY: something changed| rules
+  genie <-->|message, city, cart| gemini[Gemini]
+  genie --> sky[Open-Meteo]
+  data[/Contest dataset/] -->|pnpm db:setup| db
 ```
-Browser      ----> Next.js website (web) -> FastAPI backend (backend) -> Postgres
-AI assistant ----> /mcp ------^                                             ^
-                                             dataset files (data) -- pnpm db:setup
+
+There is one way to a dish: whoever asks, a page, Genie or Claude, passes the same rules, and Postgres checks them again.
+
+## Data model
+
+```mermaid
+erDiagram
+  restaurants ||--o{ dishes : "makes"
+  users ||--o{ user_places : "one address per city"
+  users ||--o{ user_tokens : "keys, only hashes"
+  users ||--o{ user_events : "history, never edited"
+  users ||--|| carts : "has one"
+  carts ||--o{ cart_items : "from one restaurant"
+  dishes ||--o{ cart_items : "is"
+  users ||--o{ confirmations : "bills shown"
+  confirmations ||--o| orders : "opens exactly one"
+  users ||--o{ orders : "places"
+  orders ||--|{ order_items : "copied, for each revision"
+  orders ||--|{ order_payments : "paid and refunded"
+  users ||--o{ parties : "hosts"
+  parties ||--o{ party_seats : "friends"
+  parties ||--o{ party_items : "their dishes"
+  users ||--o{ chats : "talks"
+  chats ||--o{ chat_messages : ""
 ```
+
+| Tables | Worth knowing |
+| --- | --- |
+| `restaurants`, `dishes` | The dataset, checked at every start. The role that works for a customer cannot read `description` |
+| `users` | Diet, allergens, city, budget. Empty means "not asked yet", an empty list means "no allergies" |
+| `carts`, `cart_items` | Two foreign keys make dishes of two restaurants impossible. `version` grows with every change |
+| `confirmations` | Hash of the id and a fingerprint of the bill. Used once, for five minutes |
+| `orders`, `order_items` | Names, prices and allergens are copied, so an old order never changes with the menu |
+| `order_payments` | Written only by a trigger. The sum is always what the order costs now |
+| `policies` | Business rules such as ₹2,000. A change adds a version |
+| `auth_*` | Sign-in, sessions and the AI apps that someone allowed. Used only by the sign-in library |
+
+## Trade-offs
+
+| We chose | Instead of | What it costs |
+| --- | --- | --- |
+| Rules in Python and again in Postgres | One place | Two copies. A test compares them for all 3,000 dishes, every diet and 128 sets of allergens |
+| Search by word lists and typo matching | Search by meaning (embeddings) | New words must be added by hand. With 46 foods that is quick, free and always the same |
+| A small, free model, and code for what must be right | One large model for everything | More code. In return an order needs one or two calls, and a yes needs none |
+| Order status worked out from the time | A worker that moves orders | Cooking time is fixed when the order is placed. A restart loses nothing |
+| `NOTIFY` in Postgres for live news | Redis or a message queue | Each open server holds one connection. Enough for this size |
+| Two services on one free host | A server that always runs | The first visit after a quiet time takes a few seconds |
+| One restaurant for each order | Several at once | Someone who wants two kitchens orders twice |
+| Sign-in for AI apps by link | Keys to copy | Far more code for sign-in, but people never touch a secret |
+
+**What we would do next:** real roads instead of a straight line, a photo of each dish next to the drawing, reminders such as "your usual on Friday?", and evals that also play long conversations.
 
 ## Who is asking
 
@@ -82,11 +152,13 @@ Phones give the microphone to one listener at a time, so there the model stays o
 
 **The reason comes with the dish.** `add_to_cart` has an extra field for Genie's model: one sentence that says why. Before, the model needed a second call only to write that sentence. The sentence passes the same honesty check.
 
-**Upset people get the better model.** A small model is enough for "dosa under 200". Someone who swears, corrects Genie ("no, I said...") or writes a long wish gets a larger one that thinks longer (`brains.py`). Each model has its own free limit. One that has reached it, or was too slow, rests, and the next takes over. Nobody waits longer than 8 to 10 seconds for one model.
+**Upset people get the better model.** A small model is enough for "dosa under 200". Someone who swears, corrects Genie ("no, I said...") or writes a long wish gets a larger one that thinks longer (`brains.py`). Each model has its own free limit. One that has reached it, or was too slow, rests, and the next takes over. Nobody waits longer than 5 to 8 seconds for one model.
 
 **What nobody makes now is not replaced in silence.** If no open kitchen has paneer biryani, code refuses to put kadai paneer into the cart. Genie has to say so and wait.
 
 **Measured, not believed.** `pnpm evals` plays the 40 sample wishes with new test persons, says yes to the bill and looks into the database. The judge is plain code and stricter than the contest: the right dish, the right number, and an honest "we do not have that". See [docs/EVALS.md](docs/EVALS.md).
+
+**An open kitchen is never called closed.** Three Chinese restaurants were open in Bengaluru, all of them cook with soy, and Genie told someone with a soy allergy "there are no Chinese restaurants open right now". Every sentence like that is now compared with the menu. If it is wrong, code puts the real reason in its place.
 
 **Claims are checked.** "I put 50 in your cart", "the kitchen is on it" or "hundreds of restaurants" are dropped unless our code has done or counted it. A sentence that Genie said a moment ago is dropped as well.
 
@@ -102,7 +174,7 @@ Phones give the microphone to one listener at a time, so there the model stays o
 
 **A suggestion with a true reason.** Genie opens with one dish for this moment. Code chooses it, not the model: the weather counts more than the hour, then a food that was not in the last orders, then the rating. It passes the same safety check as every dish. "It is raining in Pune" appears only if the weather service said so and the dish is on the list for rain; otherwise the clock is the reason. One question to the service covers all six cities and is kept for 20 minutes. It may take 1.5 seconds at most, and if it fails the food does not wait. In a conversation the model gets the same fact, so "decide for me" can use it.
 
-**What goes to Google.** The message, the last few messages, the city, the budget, the cart and dishes. Never the saved name, email, address, diet, list of allergies, keys or a confirmation id. (If a dish that the model picks is refused, it does learn the reason.) `private.py` reads every message first. One about an address is handled by code alone, and later the model only learns that there was a private message. A password, a card number or a key is removed before the message is even saved. A password is typed only into its own form, which talks to the sign-in library. The model can open that form but never sees it. What someone writes in other words, for example a street without the word "address", can not be recognised and does reach the model.
+**What goes to Google.** The message, the last few messages, the city, the budget, the cart and dishes. Never the saved name, email, address, diet, list of allergies, keys or a confirmation id. (If a dish is refused, or nothing safe matches a wish, it does learn that one reason, such as "contains egg".) `private.py` reads every message first. One about an address is handled by code alone, and later the model only learns that there was a private message. A password, a card number or a key is removed before the message is even saved. A password is typed only into its own form, which talks to the sign-in library. The model can open that form but never sees it. What someone writes in other words, for example a street without the word "address", can not be recognised and does reach the model.
 
 ## Decisions
 
@@ -199,7 +271,7 @@ Phones give the microphone to one listener at a time, so there the model stays o
 
 **Browsing uses a copy of the menu in memory.** After 30 seconds the next visitor starts a refresh in the background, so nobody who is typing waits for the database. If the database is down, the old copy is used for up to 5 minutes. Carts and orders check the database itself.
 
-**Search is ordinary code, not AI.** The menu has 46 foods, so a word list and typo matching (RapidFuzz) answer in a few milliseconds, cost nothing and give the same answer every time. The AI will turn a sentence into filters; it will not decide which dishes match.
+**Search is ordinary code, not AI.** The menu has 46 foods, so a word list and typo matching (RapidFuzz) answer in a few milliseconds, cost nothing and give the same answer every time. The AI chooses among the dishes that match; it never decides which ones match.
 
 **Typed words can only make a search safer.** "Jain" or "no egg" adds to the person's own diet and allergies. Nothing typed can remove one.
 

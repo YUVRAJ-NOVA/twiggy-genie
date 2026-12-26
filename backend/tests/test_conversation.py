@@ -411,3 +411,68 @@ def test_a_model_over_its_limit_gets_a_rest() -> None:
     assert first.models[0] is large
     assert brains._take_over(ModelHTTPError(429, "l", {"error": "PerDay"}))
     assert brains.choose(careful=True) is quick
+
+
+async def test_the_real_reason_when_an_open_kitchen_has_nothing_safe(
+    client: httpx.AsyncClient,
+    model: Model,  # noqa: F811
+) -> None:
+    """Three Chinese kitchens were open, and Genie said that none was. All of them use soy."""
+    token = await test_user(client, city="Bengaluru", diet="nonveg", allergens=["soy"])
+    lie = "I am sorry, but there are no Chinese restaurants open right now."
+    model.script = [f"{lie} Would you like something South Indian?"]
+    answer = await Talk(client, token).say("chinese food, I am allergic to soy")
+    assert answer["text"] == (
+        "Chinese restaurants are open here, but none of their dishes is safe for you. "
+        "Would you like something South Indian?"
+    )
+    assert "Do not say that there is no such restaurant" in model.asked[0][0]
+
+
+async def test_a_fish_allergy_counts_for_the_whole_chat(
+    client: httpx.AsyncClient,
+    model: Model,  # noqa: F811
+) -> None:
+    token = await test_user(client, city="Chennai", diet="nonveg", allergens=[])
+    talk = Talk(client, token)
+    fish = next(i.dish.id for i in MENU.on_sale("Chennai") if i.food == "fish-fry")
+    model.script = ["Good to know. What are you in the mood for?"]
+    first = await talk.say("I am allergic to fish")
+    assert "no label for fish" in first["text"]
+    assert "ask the restaurant" in first["text"]
+
+    def look(_: str) -> list[tuple[str, dict[str, object]]]:
+        return [("search_restaurants", {"query": "fish fry"})]
+
+    model.script = [look, add(fish), "I could not find that."]
+    second = await talk.say("show me seafood")
+    assert fish not in {c["dish_id"] for c in second.get("dishes", [])}
+    assert await in_cart(talk) == {}
+    assert "no label for fish" not in second["text"], "said once in a chat"
+    for prompt, _ in model.asked[1:]:
+        assert "Fish Fry" not in prompt
+
+
+@pytest.mark.parametrize("works", [True, False])
+async def test_egg_fried_rice_without_a_reason(
+    client: httpx.AsyncClient,
+    model: Model,  # noqa: F811
+    works: bool,
+) -> None:
+    """With and without a model: "this is what I found" is no answer to someone who avoids egg."""
+    token = await test_user(client, city="Chennai", diet="nonveg", allergens=["egg"])
+    again: list[tuple[str, dict[str, object]]] = [("search_restaurants", {"query": "fried rice"})]
+    model.script = [again, "."] if works else [RuntimeError("busy")] * 4
+    answer = await Talk(client, token).say("egg fried rice please")
+    assert "None of those is safe for you here. The reason: egg." in answer["text"]
+    assert "This is what I found" not in answer["text"]
+    assert answer["dishes"]
+
+
+async def test_only_the_allergy_is_not_an_answer(client: httpx.AsyncClient, model: Model) -> None:  # noqa: F811
+    token = await test_user(client, city="Bengaluru", diet="veg", allergens=["soy"])
+    model.script = [[("change_account", {"avoid": ["soy"]})], ""]
+    answer = await Talk(client, token).say("chinese food, I am allergic to soy")
+    assert "I already keep soy away from you." in answer["text"]
+    assert "None of those is safe for you here" in answer["text"]
+    assert answer["dishes"], "and something that is safe"

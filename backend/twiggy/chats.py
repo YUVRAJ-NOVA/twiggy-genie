@@ -59,6 +59,10 @@ class Memory(BaseModel):
     open: Open | None = None
     avoid: list[Allergen] = []
     """Allergies mentioned in this chat, on top of the saved ones."""
+    without: list[str] = []
+    """What this person avoids but the menus have no label for, such as fish."""
+    told: list[str] = []
+    """Of what we already said that nobody can check it."""
     asked: bool = False
     """The last answer was a question, so the next one must not be."""
     carry: dict[str, int] = {}

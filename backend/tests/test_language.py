@@ -11,6 +11,7 @@ from people import test_user
 from shopping import DATA
 from test_genie import CHEAP, Model, Talk, add, first_id, model  # noqa: F401
 
+from twiggy.assistant_views import DishView
 from twiggy.genie import load_lines, load_sayings
 from twiggy.honest import (
     Checker,
@@ -202,6 +203,61 @@ def test_nobody_says_there_is_none_while_it_is_there() -> None:
     assert said(Checker({}, set()), lie) == [lie]
     fine = "There is no discount, I am sorry."
     assert said(Checker({}, set(), really_there=True), fine) == [fine]
+
+
+@pytest.mark.parametrize(
+    "lie",
+    [
+        "I am sorry, but there are no Chinese restaurants open right now.",
+        "I couldn't find any Chinese kitchens nearby, would you like South Indian?",
+        "Abhi koi Chinese restaurant khula nahi hai.",
+        "All Chinese places are closed.",
+    ],
+)
+def test_nobody_calls_an_open_kitchen_closed(lie: str) -> None:
+    truth = "Chinese restaurants are open here, but none of their dishes is safe for you."
+    assert said(Checker({}, set(), open_kinds={"Chinese": truth}), f"{lie} {lie}") == [truth]
+    assert said(Checker({}, set(), open_kinds={"Chinese": ""}), lie) == []
+    assert said(Checker({}, set(), open_kinds={"Biryani": truth}), lie) == [lie]
+    for fine in (
+        "No Chinese kitchen cooks without soy.",
+        "There are no Chinese places safe for you.",
+    ):
+        assert said(Checker({}, set(), open_kinds={"Chinese": truth}), fine) == [fine]
+
+
+@pytest.mark.parametrize(
+    "lie",
+    [
+        "I don't have a specific filter for Jain food, but I can help.",
+        "We do not have a Jain menu or filter here, but Idli Sambar is light.",
+        "While I don't have specific Jain labels, Idli Sambar is steamed.",
+    ],
+)
+def test_nobody_denies_our_own_checks(lie: str) -> None:
+    assert said(Checker({}, set()), lie) == []
+    for fine in ("This is jain and has no gluten.", "There is no gluten in this one."):
+        assert said(Checker({}, set()), fine) == [fine]
+
+
+def test_no_food_of_a_kind_hides_the_reason_only_if_nothing_is_safe() -> None:
+    truth = "Chinese restaurants are open here, but none of their dishes is safe for you."
+    lie = "We do not have any Chinese cuisine open right now."
+    assert said(Checker({}, set(), open_kinds={"Chinese": truth}), lie) == [truth]
+    cheap = "I found no Chinese dishes under 100."
+    assert said(Checker({}, set(), open_kinds={"Chinese": ""}), cheap) == [cheap]
+
+
+def test_a_dish_is_not_named_twice_in_one_sentence() -> None:
+    dish = DishView(
+        **{"dish_id": "D0001", "name": "Masala Dosa", "price": 90, "minutes": 20, "spice": 1},
+        **{"rating": 4.0, "veg_type": "veg", "allergens": []},
+    )
+    twice = "It is well-loved and gets to you fast in 23 minutes [D0001]."
+    once = "It is well-loved and gets to you fast in 23 minutes."
+    assert said(Checker({"D0001": dish}, set()), twice) == [once]
+    fine = "This one is a little faster than [D0001]."
+    assert said(Checker({"D0001": dish}, set()), fine) == [fine.replace("[D0001]", "Masala Dosa")]
 
 
 def test_a_claim_next_to_a_no_is_still_a_claim() -> None:

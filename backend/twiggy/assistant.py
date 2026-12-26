@@ -237,7 +237,10 @@ def _notes(found: SearchResult, hidden: dict[str, int]) -> list[str]:
         notes.append("Nothing matches all wishes. Say so before you offer anything else.")
         if hidden:
             what = ", ".join(f"{n} ({why})" for why, n in hidden.items())
-            notes.append(f"Matching dishes exist but are blocked for this person: {what}.")
+            notes.append(
+                f"Matching dishes exist but are blocked for this person: {what}. Give this reason. "
+                "Do not say that there is no such restaurant or that none is open."
+            )
         notes += [
             f"{c.matches} dishes match without the wish for {WISHES[c.limit]}."
             if c.value is None

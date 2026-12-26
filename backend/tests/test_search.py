@@ -303,6 +303,25 @@ def test_it_admits_what_the_menu_does_not_say():
 
 
 @pytest.mark.parametrize(
+    ("typed", "unlabelled"),
+    [
+        *(
+            ("I am allergic to fish", ["fish"]),
+            ("machli nahi", ["fish"]),
+            ("no fish curry", ["fish"]),
+        ),
+        *(("no shellfish", []), ("no prawns", []), ("no chicken", []), ("fish fry", [])),
+    ],
+)
+def test_an_allergy_without_a_label_is_never_silent(typed: str, unlabelled: list[str]):
+    """Fish Fry lists no allergens at all, because the dataset does not know fish."""
+    found = find(typed, city="Chennai", restaurants=20, dishes_each=25)
+    assert found.understood.cannot_check == unlabelled
+    if unlabelled:
+        assert "fish-fry" not in {d.food for d in dishes(found.restaurants)}
+
+
+@pytest.mark.parametrize(
     ("typed", "spicy"),
     [("teekha", True), ("teekha nahi", False), ("not spicy", False), ("mild", False)],
 )

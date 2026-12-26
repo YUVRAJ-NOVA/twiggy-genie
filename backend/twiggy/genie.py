@@ -72,6 +72,7 @@ from twiggy.honest import (
     read_command,
     read_quantity,
     read_size,
+    says_no,
     sentences,
 )
 from twiggy.kitchen import Counter
@@ -224,6 +225,8 @@ class Turn:
     near: bool = False
     really_there: bool = False
     not_there: bool = False
+    hidden: list[str] = field(default_factory=list)
+    """Why the dishes that were asked for are not safe, such as "contains egg"."""
     """No open kitchen has what this message names."""
     numbers: set[int] = field(default_factory=set)
     has_cart: bool = False
@@ -340,6 +343,7 @@ class Turn:
             also = {*(arguments.get("also_avoid") or []), *memory.avoid}
             arguments["also_avoid"] = sorted(also)
         if tool == "search_restaurants":
+            arguments["query"] = self.without(str(arguments.get("query") or ""))
             arguments.setdefault("limit", 4)
             for name in ("max_price", "max_minutes"):
                 stated = getattr(self.meaning, name)
@@ -374,7 +378,21 @@ class Turn:
         self.looked = self.looked or tool in ("search_restaurants", "get_menu")
         if tool == "search_restaurants":
             self._remember_found(answer)
-        return _short(answer)
+        return _short(_without_what_code_tells(answer))
+
+    def without(self, query: str) -> str:
+        """The search, without what this person avoids and no menu has a label for."""
+        return " ".join([query, *(f"no {w}" for w in self.chat.memory.without)]).strip()
+
+    def _tell_what_nobody_can_check(self) -> None:
+        """An allergy to fish must not end in silence. Code says it, once in a chat."""
+        memory = self.chat.memory
+        new = [w for w in self.meaning.cannot_check if w not in memory.told]
+        memory.told += new
+        if serious := [w for w in new if w in self.counter.words.no_label]:
+            self.say_line("no_label", what=" / ".join(serious))
+        elif new:
+            self.say_line("cannot_check", what=" / ".join(new))
 
     def _explain(self, why: str) -> None:
         """The reason came together with the dish, so the model is not asked a second time."""
@@ -403,6 +421,9 @@ class Turn:
         if dish is None:
             return "Refused: this id is in no result. Use only ids that a tool returned."
         item = self.counter.menu.by_id[dish.dish_id]
+        reader = self.counter.searcher.reader
+        if hit := [w for w in self.chat.memory.without if item.food in reader.foods_with_word(w)]:
+            return f"Refused: this person avoids {hit[0]}. Offer another dish."
         named = self.meaning.foods or self.meaning.cuisines
         is_it = item.food in self.meaning.foods or item.restaurant.cuisine in self.meaning.cuisines
         if self.not_there and named and not is_it and not arguments.get("replace_dish_id"):
@@ -594,6 +615,8 @@ class Turn:
         self.meaning = reader.read(said[:LONGEST_TEXT], self.chat.rules.city)
         memory.avoid = sorted({*memory.avoid, *self.meaning.avoid})
         m = self.meaning
+        no_label = self.counter.words.no_label.intersection(m.cannot_check)
+        memory.without = sorted({*memory.without, *no_label})
         what = (m.foods, m.cuisines, m.restaurants, m.similar_restaurants)
         limits = (m.max_price, m.max_minutes, m.diet, m.sort, m.avoid)
         says_something = any(what) or any(limits) or m.spicy is not None
@@ -604,7 +627,10 @@ class Turn:
         if says_something and len(said) <= LONGEST_TEXT:
             avoid = {"also_avoid": memory.avoid} if memory.avoid else {}
             jobs.append(
-                self.use("search_restaurants", {"query": self._known(said), "limit": 4, **avoid})
+                self.use(
+                    "search_restaurants",
+                    {"query": self.without(self._known(said)), "limit": 4, **avoid},
+                )
             )
         weather, ((cart, _), (order, has_order), *first) = await asyncio.gather(
             self.genie.weather(self.counter, self.chat.rules.city), asyncio.gather(*jobs)
@@ -649,12 +675,15 @@ class Turn:
             situation["this_cart_changes_order"] = cart["changes_order"]["order_id"]
         if memory.avoid:
             situation["also_avoided_in_this_chat"] = memory.avoid
+        if memory.without:
+            situation["also_avoided_but_no_menu_has_a_label"] = memory.without
         if first:
             answer, _ = first[0]
             self._remember_found(answer)
             self.not_there = self.near
+            self.hidden = sorted(answer["hidden_for_safety"])
             self.really_there = not self.near and bool(self.found)
-            situation["first_look"] = _clean(answer)
+            situation["first_look"] = _clean(_without_what_code_tells(answer))
         self._say_how_it_is_made(situation)
         return situation
 
@@ -688,6 +717,17 @@ class Turn:
         self.numbers |= {n for n in facts.values() if isinstance(n, int)}
         self.numbers.add(len(menu.dataset.restaurants))
         return facts
+
+    def _open_kinds(self) -> dict[str, str]:
+        """Every cuisine that is open here, with the honest sentence if nothing there is safe."""
+        rules = self.chat.rules
+        avoid = rules.avoid | set(self.chat.memory.avoid)
+        safe: dict[str, bool] = {}
+        for i in self.counter.menu.on_sale(rules.city):
+            kind = i.restaurant.cuisine
+            safe[kind] = safe.get(kind, False) or is_safe(i.dish, rules.diet, avoid)
+        line = self.says["open_but_not_safe"]
+        return {k: "" if ok else line.format(kind=k) for k, ok in safe.items()}
 
     def _before(self) -> list[str]:
         """What was on the screen in this chat, oldest first. The words are in the history."""
@@ -739,6 +779,7 @@ class Turn:
             said_before=sentences(answers[-REPEATS:]),
         )
         checker.really_there = self.really_there
+        checker.open_kinds = self._open_kinds()
         self.checker = checker
         careful = needs_care(said, self.counter.words, answers)
         output: list[Any] = [str]
@@ -867,7 +908,11 @@ class Turn:
         avoid = {"also_avoid": self.chat.memory.avoid} if self.chat.memory.avoid else {}
         looks = await asyncio.gather(
             *(
-                self.use("search_restaurants", {"query": o, "limit": 1, **avoid}, quiet=True)
+                self.use(
+                    "search_restaurants",
+                    {"query": self.without(o), "limit": 1, **avoid},
+                    quiet=True,
+                )
                 for o in question.options
             )
         )
@@ -895,7 +940,32 @@ class Turn:
         self.offer([self.seen[i] for i in chosen if i in self.seen])
         if silent:
             nothing = "not_sure" if dropped else "which"
-            self.say_line(("near" if self.near else "found") if chosen else nothing)
+            self._say_what_was_found() if chosen else self.say_line(nothing)
+
+    def _say_what_was_found(self) -> None:
+        if not self.not_there:
+            self.say_line("near" if self.near else "found")
+        elif self._say_why_not():
+            self.say_line("closest")
+        else:
+            self.say_line("near")
+
+    def _say_why_not(self) -> bool:
+        """The real reason why nobody brings what was asked for, if it is one of safety."""
+        reasons = [r.removeprefix("contains ").replace("tree nut", "nuts") for r in self.hidden]
+        if not self.not_there or not reasons:
+            return False
+        self.say_line("not_safe", why=", ".join(reasons))
+        return True
+
+    def _never_silent_about_it(self) -> None:
+        """Whatever the model said or left out, the person learns that it is not there."""
+        text = str(self.parts.get("text", {}).get("text", ""))
+        if not self.not_there or "bill" in self.parts or "ask" in self.parts or says_no(text):
+            return
+        if self._say_why_not() and "dishes" not in self.parts and self.found:
+            self.say_line("closest")
+            self.offer([self.seen[i] for i in self.found[:SHOWN]])
 
     async def _without_model(self) -> None:
         """Still useful, just less charming."""
@@ -904,9 +974,11 @@ class Turn:
             return
         if self.found:
             self.offer([self.seen[i] for i in self.found[:SHOWN]])
-            self.say_line("near" if self.near else "found")
-        elif self.steps:
+            self._say_what_was_found()
+        elif self.steps and not self._say_why_not():
             self.say_line("nothing")
+        elif self.steps:
+            pass
         else:
             self.say_line("resting")
             question = self.says["which"]
@@ -933,6 +1005,8 @@ class Turn:
         try:
             await self._answer()
             self._if_nothing_else()
+            self._never_silent_about_it()
+            self._tell_what_nobody_can_check()
             if "next" not in self.parts and "ask" not in self.parts:
                 if "bill" in self.parts:
                     self.suggest("Make it two", "Something cheaper", "Less spicy")
@@ -1355,6 +1429,14 @@ def _clean(answer: Any) -> Any:
             if k not in PRIVATE and v not in (None, [], {}, "", False)
         }
     return [_clean(v) for v in answer] if isinstance(answer, list) else answer
+
+
+def _without_what_code_tells(answer: dict[str, Any]) -> dict[str, Any]:
+    """Our own sentence says what no menu has data about. Twice would be too much."""
+    notes = answer.get("notes")
+    if not notes:
+        return answer
+    return answer | {"notes": [n for n in notes if not n.startswith("The menu has no data")]}
 
 
 def _short(answer: dict[str, Any]) -> str:

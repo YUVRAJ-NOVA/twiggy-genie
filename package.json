@@ -16,6 +16,7 @@
     "evals": "uv run --directory backend python -m evals.run",
     "try:genie": "uv run --directory backend python -m scripts.try_genie",
     "check:live": "uv run --directory backend python scripts/check_live.py",
+    "demo:people": "uv run --directory backend python scripts/demo_people.py",
     "check:neon": "uv run --directory backend pytest --neon tests/test_database.py tests/test_locks.py"
   },
   "devDependencies": {

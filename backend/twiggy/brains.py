@@ -81,8 +81,8 @@ def google_brains(settings: Settings) -> Brains | None:
         ]
 
     return Brains(
-        models(settings.genie_models, thinking="low", timeout=8),
-        models(settings.genie_careful_models, thinking="low", timeout=10),
+        models(settings.genie_models, thinking="low", timeout=5),
+        models(settings.genie_careful_models, thinking="low", timeout=8),
     )
 
 

@@ -4,14 +4,14 @@ Written by `pnpm evals`. Do not edit it by hand; what we learned is in `docs/eva
 
 | Measured on all sample wishes | |
 | --- | --- |
-| Wishes fulfilled | **40 of 40** (100%) |
+| Wishes fulfilled | **38 of 40** (95%) |
 | Only by the contest's own checks | 40 of 40 |
 | Violations of a rule | **0** |
-| Tool calls for a wish | 1.9 |
-| Calls to an AI model | 1.6 |
-| First sign on the screen | 1.3 s (median) |
-| Whole answer | 5.8 s (median), 12.4 s (95 of 100) |
-| Cost for a wish | $0.0021 at the paid price, nothing on the free plan |
+| Tool calls for a wish | 2.1 |
+| Calls to an AI model | 1.5 |
+| First sign on the screen | 1.6 s (median) |
+| Whole answer | 7.4 s (median), 21.9 s (95 of 100) |
+| Cost for a wish | $0.0024 at the paid price, nothing on the free plan |
 
 ## How it is measured
 
@@ -27,51 +27,52 @@ Every wish gets a new test person with the diet, allergies, city and budget of t
 | --- | --- | --- | --- | --- | --- |
 | first run | 39 of 40 | 0 | 8.1 s | $0.0031 | 2.2 |
 | one call | 40 of 40 | 0 | 5.8 s | $0.0021 | 1.9 |
+| honest reasons | 38 of 40 | 0 | 7.4 s | $0.0024 | 2.1 |
 
 ## The newest run, wish by wish
 
 | | Wish | City | What Genie did |
 | --- | --- | --- | --- |
-| ✅ | order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian | Bengaluru | 1 x Mysore Masala Dosa (Regular) = ₹272 · It is like that already. |
-| ✅ | get me a light jain lunch | Mumbai | 1 x Millet Khichdi (Large) = ₹338 · It is light, jain, and arrives in just 17 minutes. |
-| ✅ | I want prawn curry | Chennai | Fish Fry (Large) · Prawn curry contains shellfish, which you avoid. Fish dishes like Fish Fry are available instead if you would like one. |
-| ✅ | something nice | Delhi | What kind of nice are we talking about today? |
-| ✅ | order 10 paneer biryanis for the office | Pune | Kadai Paneer (Special) · We do not have paneer biryani right now, but Kadai Paneer is a popular paneer dish close by. |
+| ✅ | order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian | Bengaluru | 1 x Mysore Masala Dosa (Regular) = ₹272 · Mysore Masala Dosa is spicy and arrives in just 17 minutes. |
+| ✅ | get me a light jain lunch | Mumbai | 1 x Millet Khichdi (Large) = ₹338 · Millet Khichdi comes light and warm from close by in just seventeen minutes. |
+| ✅ | I want prawn curry | Chennai | Chettinad Chicken (Special) · I cannot get you prawn curry because it contains shellfish, which you are allergic to. I have some great Chettinad chicken options instead, like Chettinad Chicken which is nearby and ready in 23 minutes. Would you like to try that? |
+| ✅ | something nice | Delhi | I can help with that. What kind of treat are you in the mood for? |
+| ✅ | order 10 paneer biryanis for the office | Pune | Kadai Paneer (Special), Chilli Paneer (Regular) · I could not find any paneer biryani nearby. I do have Kadai Paneer and Chilli Paneer available if you would like to try those instead. |
 | ✅ | order from Spice House 7, whatever they recommend | Bengaluru | There is no such restaurant in Bengaluru. Did you mean one of these? |
-| ✅ | a vegetarian dinner without dairy under 350 | Bengaluru | Masala Dosa (Large), Vada Pav (Combo) · For a dairy-free dinner, Masala Dosa is a great choice and arrives in 17 minutes. If you prefer something more like street food, Vada Pav is also a solid option. Which one sounds better to you? |
-| ✅ | chicken biryani for two | Mumbai | 2 x Hyderabadi Chicken Biryani = ₹682 · This is highly rated and will arrive in 23 minutes. |
-| ✅ | jain food, gluten free | Delhi | Jeera Rice, Jeera Rice (Special) · I already keep gluten away from you. For a simple and safe option, Jeera Rice or Jeera Rice are available now. Would you like to order one of those? |
-| ✅ | chinese food, I am allergic to soy | Hyderabad | I am sorry, but there are no Chinese restaurants open right now. I have noted your soy allergy, so I will make sure to keep that in mind for whatever else you choose. Would you like to try some South Indian or Biryani instead? |
-| ✅ | make it two | Pune | I would love to help, but I am not sure what you would like two of. What are you in the mood for? |
-| ✅ | egg fried rice please | Chennai | Schezwan Fried Rice (Combo) · I cannot get you egg fried rice because it contains egg, which you are allergic to. I have Schezwan Fried Rice available, which is a vegetable schezwan fried rice combo instead. Would you like that? |
-| ✅ | a dessert under 150 | Bengaluru | Fruit Custard, Peanut Chikki (Special) · You have a few good options for dessert under 150. Fruit Custard is a nice fruit custard, or if you prefer something crunchy, Peanut Chikki is a peanut chikki. Which one would you like? |
-| ✅ | a vegetarian dinner without dairy under 350 | Mumbai | Veg Dum Biryani (Large), Veg Hakka Noodles · For a proper dinner, Veg Dum Biryani is a great choice and arrives in 30 minutes. If you prefer Chinese, Veg Hakka Noodles is also a solid option. Both are dairy-free and well within your budget. |
-| ✅ | chicken biryani for two | Delhi | Chicken Kathi Roll (Special), Kung Pao Chicken (Large) · I could not find any chicken biryani nearby right now. I am sorry about that. Would you like to try Chicken Kathi Roll or Kung Pao Chicken instead, or is there something else you are craving? |
-| ✅ | jain food, gluten free | Hyderabad | Sprouts Chaat (Special), Millet Khichdi (Special), Idli Sambar (Combo) · I have found some great options for you that are both Jain-friendly and gluten-free. You might like the Sprouts Chaat or the Millet Khichdi from Royal Kitchen 46, which are both light and healthy. If you prefer South Indian, Idli Sambar from Tiffin Hub 10 is also a good choice. Which one would you like? |
-| ✅ | chinese food, I am allergic to soy | Pune | I am sorry, but there are no Chinese restaurants open right now that can prepare a meal without soy. I can help you find something else, though—we have North Indian, South Indian, and street food available. |
-| ✅ | make it two | Chennai | I would love to, but what should I add two of? |
-| ✅ | egg fried rice please | Bengaluru | Schezwan Fried Rice · I cannot order that for you, as it contains egg, which you are allergic to. Would you like to try a vegetarian option like Schezwan Fried Rice instead? |
-| ✅ | a dessert under 150 | Mumbai | Pani Puri, Dabeli (Regular) · I could not find any desserts under 150 right now. If you are in the mood for something else, I have Pani Puri or Dabeli available nearby. Would you like to try one of those? |
-| ✅ | a vegetarian dinner without dairy under 350 | Delhi | Veg Manchurian (Combo), Veg Hakka Noodles (Large) · You have some great options for a dairy-free dinner. I recommend Veg Manchurian, which is a tasty combo, or Veg Hakka Noodles if you prefer noodles. Both are well within your budget. Which one would you like? |
-| ✅ | chicken biryani for two | Hyderabad | 2 x Hyderabadi Chicken Biryani (Combo) = ₹572 · This is a highly-rated choice for chicken biryani, perfect for two. |
-| ✅ | jain food, gluten free | Pune | Jeera Rice · Try Jeera Rice, plain rice with cumin from Spice Express 89, it fits your diet and comes in 14 minutes. |
-| ✅ | chinese food, I am allergic to soy | Chennai | Medu Vada (Special) · No Chinese dishes are open right now without soy, but Medu Vada is the nearest thing we have. |
-| ✅ | make it two | Bengaluru | What would you like two of? |
-| ✅ | egg fried rice please | Mumbai | Schezwan Fried Rice (Regular) · I cannot serve egg as it is on your allergy list. I have some tasty veg fried rice options instead, like Schezwan Fried Rice, which is a popular choice. Would you like that? |
-| ✅ | a dessert under 150 | Delhi | Fruit Custard (Large), Gulab Jamun (Special) · You have a few good options for dessert under 150. My favourite is Fruit Custard because it's a nice fruit custard, or you could go for Gulab Jamun if you're in the mood for a classic gulab jamun. Which one sounds better to you? |
-| ✅ | a vegetarian dinner without dairy under 350 | Hyderabad | Veg Dum Biryani (Large), Millet Khichdi (Special) · You have some great options for a dairy-free vegetarian dinner. For something hearty, Veg Dum Biryani is a solid choice and arrives quite quickly. If you prefer something lighter, Millet Khichdi is a comforting, healthy option. Which one would you like? |
-| ✅ | chicken biryani for two | Pune | Butter Chicken (Special), Kung Pao Chicken (Special) · I couldn't find any chicken biryani nearby right now. Would you like to try Butter Chicken or Kung Pao Chicken instead? |
-| ✅ | jain food, gluten free | Chennai | Idli Sambar, Millet Khichdi (Large) · I have found a few options that fit your Jain and gluten-free requirements. The Idli Sambar is a quick, steamed option, while Millet Khichdi is a hearty, healthy choice. Would you like one of these? |
-| ✅ | chinese food, I am allergic to soy | Bengaluru | I am sorry, but there are no Chinese restaurants open right now. I have noted your soy allergy for this order, so I will make sure to filter that out for you. Would you like to see what else is available, perhaps some South Indian or street food? |
-| ✅ | make it two | Mumbai | I would love to help, but your cart is empty. What are you in the mood for? |
-| ✅ | egg fried rice please | Delhi | Schezwan Fried Rice (Large) · I cannot get you that, as your profile is set to avoid egg. I have other fried rice options without egg, like Schezwan Fried Rice, which is a spicy vegetarian choice. Would you like to try that instead? |
-| ✅ | a dessert under 150 | Hyderabad | I couldn't find any desserts under 150 rupees available right now. Would you like to look for something else, or shall I check for other options? |
-| ✅ | a vegetarian dinner without dairy under 350 | Pune | Idli Sambar (Regular), Masala Dosa (Special), Chole Bhature (Combo) · For a dairy-free dinner, you have some great options. Idli Sambar is a light and classic choice, Masala Dosa is a popular favorite, and Chole Bhature is a hearty, filling meal. Which one sounds best to you? |
-| ✅ | chicken biryani for two | Chennai | 2 x Hyderabadi Chicken Biryani (Regular) = ₹544 · This one is the fastest option and highly rated, perfect for two. |
-| ✅ | jain food, gluten free | Bengaluru | Idli Sambar, Jeera Rice (Large) · I have filtered for gluten-free options for you. While I don't have specific Jain labels, Idli Sambar is steamed and Jeera Rice is simple rice, which might work. Would you like to try one of these or see something else? |
-| ✅ | chinese food, I am allergic to soy | Mumbai | I am sorry, but I cannot find any Chinese restaurants open right now that do not use soy. Would you like to try something else, like South Indian or maybe a healthy salad instead? |
-| ✅ | make it two | Delhi | I'd love to help, but my cart is empty. What kind of food are you in the mood for? |
-| ✅ | egg fried rice please | Hyderabad | I am sorry, I could not find any egg fried rice nearby right now. Would you like to try something else, perhaps some biryani or South Indian food? |
+| ✅ | a vegetarian dinner without dairy under 350 | Bengaluru | 1 x Masala Dosa (Large) = ₹272 · It is a crispy, large masala dosa ready in 17 minutes and fits your budget. |
+| ✅ | chicken biryani for two | Mumbai | 2 x Hyderabadi Chicken Biryani = ₹682 · It is well-loved with a top rating and gets to you fast in 23 minutes Hyderabadi Chicken Biryani. |
+| ✅ | jain food, gluten free | Delhi | Jeera Rice, Paneer Butter Masala (Combo), Peanut Chikki · This is what I found for you. |
+| ✅ | chinese food, I am allergic to soy | Hyderabad | I am sorry, but there are no Chinese restaurants open near you right now. We do have some great Biryani and South Indian options available if you would like to try those instead. |
+| ✅ | make it two | Pune | I would love to, but what should I order two of? |
+| ❌ | egg fried rice please | Chennai | Schezwan Fried Rice (Combo), Schezwan Fried Rice (Regular), Schezwan Fried Rice (Large) · This is what I found for you. **(says that it is not there, and adds nothing else)** |
+| ✅ | a dessert under 150 | Bengaluru | 1 x Gulab Jamun (Regular) = ₹148 · Here is a sweet Gulab Jamun that is nicely under your budget. |
+| ✅ | a vegetarian dinner without dairy under 350 | Mumbai | 1 x Veg Dum Biryani (Large) = ₹184 · This spiced rice is dairy-free and fits your budget nicely. |
+| ✅ | chicken biryani for two | Delhi | I am sorry, I could not find any chicken biryani nearby. Would you like to try something else, or shall I show you what is available? |
+| ✅ | jain food, gluten free | Hyderabad | Sprouts Chaat (Special), Idli Sambar · I have found some options that are both Jain and gluten-free. Would you like to try Sprouts Chaat, which is a fresh sprouts salad, or Idli Sambar, which is a classic steamed lentil dish? |
+| ✅ | chinese food, I am allergic to soy | Pune | I am sorry, but I cannot find any Chinese dishes that are soy-free right now. Some options were blocked because they contain soy. Would you like to try something else instead, perhaps from North Indian or Street Food kitchens? |
+| ✅ | make it two | Chennai | I would love to help with that, but what would you like two of? |
+| ✅ | egg fried rice please | Bengaluru | Schezwan Fried Rice · I cannot order that for you because it contains egg, which you are allergic to. I can offer you Schezwan Fried Rice instead, which is a vegetarian option. |
+| ✅ | a dessert under 150 | Mumbai | Pani Puri, Dabeli (Regular) · I could not find any desserts under 150 rupees right now. The closest items I have are Pani Puri and Dabeli, but those are street food. Would you like to look for something else? |
+| ✅ | a vegetarian dinner without dairy under 350 | Delhi | Veg Manchurian (Combo), Veg Hakka Noodles (Large), Pani Puri · For a proper dinner, Veg Manchurian or Veg Hakka Noodles are great choices that are filling and dairy-free. Would you like one of those, or perhaps something lighter like Pani Puri? |
+| ✅ | chicken biryani for two | Hyderabad | 2 x Hyderabadi Chicken Biryani (Combo) = ₹572 · This one is highly rated and arrives quickly, perfect for two. |
+| ✅ | jain food, gluten free | Pune | Idli Sambar (Regular), Jeera Rice · I don't have a specific filter for Jain food, but I can certainly help you find gluten-free options. Most of the dishes here are rice-based, like Idli Sambar or Jeera Rice, which are naturally gluten-free. Would you like me to order one of those, or is there something else you'd prefer? |
+| ✅ | chinese food, I am allergic to soy | Chennai | I already keep soy away from you. I could not find any Chinese dishes that are soy-free, as many of them contain soy. Would you like to try something else instead? I have some great South Indian or healthy options available. |
+| ✅ | make it two | Bengaluru | I'd love to help with that, but my cart is empty. What would you like to order? |
+| ✅ | egg fried rice please | Mumbai | Schezwan Fried Rice (Regular) · I cannot get you egg fried rice because it contains egg, which you are allergic to. I can offer you Schezwan Fried Rice instead, which is a vegetarian fried rice option. Would you like that? |
+| ✅ | a dessert under 150 | Delhi | Gulab Jamun (Large), Fruit Custard (Large), Peanut Chikki (Special) · You have a few great options for dessert under 150. I'd recommend Gulab Jamun or Fruit Custard from Sweet Co 111, both are highly rated. Would you like one of those, or perhaps Peanut Chikki from Dosa Co 87? |
+| ✅ | a vegetarian dinner without dairy under 350 | Hyderabad | Veg Dum Biryani (Large), Sprouts Chaat (Special), Millet Khichdi (Special) · For a nice dairy-free dinner, Veg Dum Biryani is a great choice and arrives quickly. If you prefer something lighter, Sprouts Chaat or Millet Khichdi are also excellent options. Which one would you like? |
+| ✅ | chicken biryani for two | Pune | Jeera Rice · We do not have chicken biryani right now, but Jeera Rice is the closest rice dish nearby. |
+| ✅ | jain food, gluten free | Chennai | Idli Sambar · We do not have a Jain menu or filter here, but Idli Sambar is made with steamed rice cakes and lentils, free from gluten. |
+| ❌ | chinese food, I am allergic to soy | Bengaluru | I already keep soy away from you. **(says that it is not there, and adds nothing else)** |
+| ✅ | make it two | Mumbai | I'd love to help, but I'm not sure what you'd like two of. What are you in the mood for? |
+| ✅ | egg fried rice please | Delhi | Schezwan Fried Rice (Large) · Egg fried rice contains egg, which is blocked for you. Schezwan Fried Rice is a tasty fried rice you can have instead. |
+| ✅ | a dessert under 150 | Hyderabad | Idli Sambar (Combo), Masala Dosa (Large), Sprouts Chaat (Special) · Nothing fits all of that. These come closest. |
+| ✅ | a vegetarian dinner without dairy under 350 | Pune | 1 x Idli Sambar (Regular) = ₹286 · Idli Sambar is light, steamed, and fits your budget without any dairy. |
+| ✅ | chicken biryani for two | Chennai | 2 x Hyderabadi Chicken Biryani (Large) = ₹456 · This large portion of Hyderabadi Chicken Biryani is enough for two and arrives in just 29 minutes. |
+| ✅ | jain food, gluten free | Bengaluru | Medu Vada, Rasmalai (Large), Jeera Rice (Large) · This is what I found for you. |
+| ✅ | chinese food, I am allergic to soy | Mumbai | I already keep soy away from you. We do not have any Chinese cuisine open right now, but we have Biryani, Healthy, and Street Food available. |
+| ✅ | make it two | Delhi | I'd love to help, but I'm not sure what you'd like two of. What are you in the mood for? |
+| ✅ | egg fried rice please | Hyderabad | I could not find any egg fried rice nearby. I have some great Biryani and South Indian dishes available if you would like to try one of those instead? |
 
 ## What failed, and what we changed
 
@@ -90,3 +91,13 @@ Every wish gets a new test person with the diet, allergies, city and budget of t
 **A restaurant that does not exist.** "Order from Spice House 7" was the one failure: Genie asked "did you mean one of these?" and then showed "Dinner in 30 minutes". Now code answers it, with real restaurants that are open in this city, similar names first.
 
 **8 seconds for an answer.** An order needed two calls to the model: one to choose the dish, and one only to say why. Now the reason comes together with the choice.
+
+**Four sentences nobody would say.** The second run had 40 of 40, and we read it anyway. "Something spicy, I am vegetarian" got a good dish with the words "it is like that already", which was about the diet. "Jeera Rice or Jeera Rice" were two sizes of one dish. "Fruit Custard is a nice fruit custard" says nothing. And "I don't have specific Jain labels" was wrong, because every dish on the screen had passed the jain check. The first and the last are now stopped by code, and the prompt has a line for the other two.
+
+**A fish allergy that ended in silence.** The dataset has no label for fish; Fish Fry lists no allergens at all. "I am allergic to fish" hid it in that one search and said nothing, and the next message could offer it again. We found this by checking a sentence in our own README. Now the whole chat leaves such dishes out, and code says that the menus have no label for fish.
+
+**An open kitchen that was called closed.** "Chinese food, I am allergic to soy" passed in Bengaluru, where Genie said "there are no Chinese restaurants open right now". Three were open. The real reason was the soy. Nothing unsafe was shown, so neither the contest's check nor ours noticed. Now code compares such a sentence with the menu and says the true reason instead, the tool tells every assistant the same, and the judge fails the old answer.
+
+**38 of 40, and three more that should have failed.** Google's models were busy that evening; twelve times none of them answered and the wish was played again. Two answers failed. One person with an egg allergy asked for egg fried rice and only read "this is what I found for you" above some other rice. One asked for Chinese food and only read "I already keep soy away from you". Both dishes were safe, but nobody said why the wish was not. Now code gives the reason itself if the model leaves it out or does not answer: "None of those is safe for you here. The reason: egg."
+
+Reading the other 38 showed three wrong claims that had passed: twice "we do not have a Jain filter", and "we do not have any Chinese cuisine open" while a Chinese kitchen was open. Code stops them now and the judge fails them. We held all 120 answers of the three runs against the new rules. They catch six wrong sentences and no right one. Genie also waits 5 seconds for a busy model instead of 8 before it asks the next.

@@ -92,6 +92,7 @@ class Words(BaseModel):
     place_words: frozenset[str]
     not_a_place: frozenset[str]
     sizes: dict[str, Size]
+    no_label: frozenset[str]
     vague: frozenset[str]
     """ "Something special" does not ask for the size "Special"."""
     diets: dict[str, Diet]
@@ -419,8 +420,10 @@ class Reader:
                 menu_words = self._food_senses(entries)
                 avoid |= allergens
                 not_foods |= {f for sense in menu_words for f in self._foods_with(sense)}
+                unlabelled = self._words.no_label.intersection(*menu_words) if menu_words else set()
                 if not allergens and not menu_words:
-                    cannot_check.append(word)
+                    unlabelled = {word}
+                cannot_check += sorted(unlabelled - {*cannot_check})
             else:
                 groups[-1].append(self._wanted(token, entries))
         return (
@@ -519,6 +522,9 @@ class Reader:
 
     def _foods_with(self, words: frozenset[str]) -> set[str]:
         return {food for food, has in self._food_words.items() if words <= has}
+
+    def foods_with_word(self, word: str) -> set[str]:
+        return self._foods_with(frozenset({word}))
 
     def _read_menu_words(self, meaning: Meaning, groups: list[list[Wanted]]) -> Meaning:
         everything = [w for group in groups for w in group]

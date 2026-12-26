@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from rapidfuzz import fuzz, process
 
 from twiggy.assistant_views import DishView
+from twiggy.dataset import Allergen
 from twiggy.language import in_english_letters
 from twiggy.menu import Size
 from twiggy.understand import Claims, Words
@@ -34,8 +35,56 @@ MISSING = re.compile(
     r"(?:dish|dishes|foods?|options?|restaurants?|kitchens?|labels?|available|open|right now)\b",
     re.IGNORECASE,
 )
+_NONE = re.compile(
+    r"\b(?:no|not|none|nobody|cannot|closed|nahi|nahin|nhi)\b|n['\u2019]t\b", re.IGNORECASE
+)
+_PLACE = re.compile(r"\b(?:restaurants?|kitchens?|places?)\b", re.IGNORECASE)
+_FOOD = re.compile(r"\b(?:cuisines?|foods?|dish|dishes|options?|khana)\b", re.IGNORECASE)
+# We check every dish for this, so "we have no Jain filter" is never true.
+NO_FILTER = re.compile(
+    r"\b(?:no|not|cannot|nahi)\b[^.!?]{0,40}\b(?:jain|veg|vegetarian|vegan|gluten|diet)\b[^.!?]{0,30}"
+    r"\b(?:filters?|labels?|menus?|tags?|section)\b"
+    r"|n['\u2019]t have [^.!?]{0,30}\b(?:filters?|labels?|tags?)\b",
+    re.IGNORECASE,
+)
+# "It is ready in 23 minutes [D0001]." The dish is already "it".
+_IT_TWICE = re.compile(
+    r"^(?:it|this)\b(?=(?:\W+\w+){5})(.*?)(?<!\bwith)(?<!\blike)(?<!\bis)(?<!\btry)(?<!\bthan)"
+    r"(?<!\bor)(?<!\band)(?<!\bthe)(?<!\bfor)(?<!\bto)(?<!\bcalled)\s+[\[(]?D\d{4}[\])]?(?=[.!]?$)",
+    re.IGNORECASE,
+)
+_GIVES_A_REASON = re.compile(r"\b(?:contains?|blocked|instead)\b", re.IGNORECASE)
+# With one of these the sentence gives the real reason: "none that cooks without soy".
+_REASON = re.compile(
+    rf"\b(?:safe|without|free|allerg\w*|diet|avoid|for you|suits?|fits?|veg|vegetarian|jain|bina|"
+    rf"aapke liye|{'|'.join(a.replace('_', ' ') for a in Allergen)})\b",
+    re.IGNORECASE,
+)
 LONGEST_COMMAND = 12
 _SKIN = re.compile("[\ufe0f\U0001f3fb-\U0001f3ff]")
+
+
+def says_no(text: str) -> bool:
+    """Does the person learn that something is not there, or why?"""
+    return bool(_NONE.search(text) or _GIVES_A_REASON.search(text) or "\u0928\u0939\u0940" in text)
+
+
+def calls_closed(
+    sentence: str, open_kinds: Iterable[str], unsafe_kinds: Collection[str] = ()
+) -> str | None:
+    """The kind of restaurant that is open although this sentence says that none is.
+
+    Three Chinese restaurants were open, all of them cooked with soy, and a model told someone with
+    a soy allergy "there are no Chinese restaurants open right now". Where nothing is safe,
+    "we have no Chinese food" hides the reason as well.
+    """
+    if not _NONE.search(sentence) or _REASON.search(sentence):
+        return None
+    kinds = open_kinds if _PLACE.search(sentence) else ()
+    if not kinds and _FOOD.search(sentence):
+        kinds = unsafe_kinds
+    said = sentence.casefold()
+    return next((k for k in kinds if re.search(rf"\b{k.casefold().rstrip('s')}", said)), None)
 
 
 def without_thinking(said: str, words: Words) -> str:
@@ -151,6 +200,8 @@ class Checker:
     mentioned: list[str] = field(default_factory=list)
     really_there: bool = False
     """The first search found what was asked for, so nobody may say that there is none."""
+    open_kinds: Mapping[str, str] = field(default_factory=dict)
+    """Cuisines with an open kitchen, and what is true about them for this person."""
     dropped: list[str] = field(default_factory=list)
     repeated: list[str] = field(default_factory=list)
     _waiting: str = ""
@@ -175,10 +226,19 @@ class Checker:
         sentence = _DECORATION.sub("", sentence).strip()
         if not sentence or self.silent:
             return
+        unsafe = [k for k, truth in self.open_kinds.items() if truth]
+        if kind := calls_closed(sentence, self.open_kinds, unsafe):
+            self.dropped.append(sentence)
+            truth = self.open_kinds[kind]
+            if truth and truth not in self.dropped:
+                self.dropped.append(truth)  # Once is enough.
+                yield truth
+            return
         ids = [i.upper() for i in _DISH.findall(sentence)]
         if any(i not in self.seen for i in ids) or not self._is_true(sentence):
             self.dropped.append(sentence)
             return
+        sentence = _IT_TWICE.sub(lambda m: m[0][: m.end(1) - m.start()], sentence)
         shown = _DISH.sub(lambda m: self._name(m.group(1).upper()), sentence)
         for i in ids:
             # Some write the name and the id: "Masala Dosa [D0001]".
@@ -195,6 +255,8 @@ class Checker:
             return not self.no_questions
         counted = {int(n) for n in _COUNTED.findall(sentence)}
         if (amounts(sentence) | counted) - set(self.known_amounts) or _VAGUE.search(sentence):
+            return False
+        if NO_FILTER.search(sentence):
             return False
         if self.really_there and MISSING.search(sentence):
             return False

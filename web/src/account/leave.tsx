@@ -45,7 +45,7 @@ export function DeleteAccount({ onClose }: { onClose: () => void }) {
           const { error } = await auth.deleteUser({ password });
           if (error) signingOut.now = false;
           setBusy(false);
-          if (error) setProblem(error.code === "INVALID_PASSWORD" ? "The password is wrong." : "That did not work. Try again.");
+          if (error) setProblem(error.code === "INVALID_PASSWORD" ? "The password is wrong." : error.code === "SHARED_ACCOUNT" ? "This is a shared test account. It stays." : "That did not work. Try again.");
           else gone();
         }}
         className="mt-4 space-y-4"

@@ -14,6 +14,9 @@ ignore = [
   "please", "se", "size", "some", "something", "the", "to", "wala", "want", "with", "ya",
 ]
 
+# People are allergic to it, dishes are named after it, but the dataset has no label for it.
+# "No fish" leaves out Fish Fry, and Genie says that nobody can check the rest.
+no_label = ["fish"]
 vague = ["something", "anything", "kuch", "koi", "some", "any"]
 
 # Real words that only look like something on the menu ("beer" is not "biryani").
