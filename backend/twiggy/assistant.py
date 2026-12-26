@@ -1,4 +1,4 @@
-"""The MCP server: the same eight tools for Claude, Cursor, Genie and every other assistant.
+"""The MCP server: the same eight tools for Claude, ChatGPT, Genie and every other assistant.
 
 The tools decide nothing themselves. They call the functions that the website uses, so an
 assistant has no weaker way in. Whatever a model claims about diet, allergies, prices, the
@@ -24,7 +24,7 @@ from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import AcceptedElicitation, Context, Elicit, ElicitationResult, Resolve
 from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp.types import CallToolResult, InputRequiredResult, TextContent, ToolAnnotations
+from mcp.types import CallToolResult, Icon, InputRequiredResult, TextContent, ToolAnnotations
 from pydantic import AnyHttpUrl, BaseModel, Field, ValidationError
 from rapidfuzz import process
 from sqlalchemy.exc import DBAPIError
@@ -148,14 +148,15 @@ class Services:
 
 
 class KeyCheck(TokenVerifier):
-    """The bearer token of an MCP client is a key from the account page or the eval endpoint."""
+    """The bearer token of an MCP client: a pass that an AI app got when the person signed in, or
+    a key from the account page or the eval endpoint."""
 
     def __init__(self, keeper: DoorKeeper) -> None:
         self._keeper = keeper
 
     async def verify_token(self, token: str) -> AccessToken | None:
         try:
-            person = await self._keeper.let_in(token)
+            person = await self._keeper.let_in(token, apps=True)
         except NotSignedIn:
             return None
         return AccessToken(
@@ -318,7 +319,14 @@ def build_mcp(services: Services, website: str) -> MCPServer:
         version="1.0.0",
         instructions=INSTRUCTIONS,
         website_url=website,
-        auth=AuthSettings(issuer_url=AnyHttpUrl(website), resource_server_url=None),
+        icons=[Icon(src=f"{website}/icon.svg", mime_type="image/svg+xml", sizes=["any"])],
+        # A stranger is told where to sign in. That is how Claude finds our "Allow" page.
+        auth=AuthSettings(
+            issuer_url=AnyHttpUrl(website),
+            resource_server_url=AnyHttpUrl(f"{website}/mcp"),
+            # KeyCheck looks at this itself, because our own keys are not made for an address.
+            validate_token_resource=False,
+        ),
         token_verifier=KeyCheck(services.keeper),
         log_level=None,
     )

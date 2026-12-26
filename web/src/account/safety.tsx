@@ -20,6 +20,8 @@ const SAY: Record<string, (what: string) => string> = {
   key_made: (w) => `New key for ${w}`,
   key_removed: (w) => `${w} key removed`,
   key_first_used: (w) => `${w} came in for the first time`,
+  app_first_used: (w) => `${w} came in for the first time`,
+  app_removed: (w) => `${w} disconnected`,
 };
 const FEW = 4;
 

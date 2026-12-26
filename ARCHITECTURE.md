@@ -13,7 +13,8 @@ AI assistant ----> /mcp ------^                                             ^
 | Someone comes with | Checked by | May do |
 | --- | --- | --- |
 | A login cookie on the website | Better Auth. It gives our server a signed pass that lasts 5 minutes; the backend checks the signature | Everything of their own |
-| A key (`twg_...`) in an AI assistant | The backend, against a stored hash | Read the profile, fill the cart and order. Never change allergies, diet or keys |
+| A pass in an AI app, such as Claude, that the person allowed | Better Auth signs it for one hour. The backend checks the signature, and at every call if the person still allows this app | Fill the cart and order, only on the MCP server. No other endpoint accepts it |
+| A key (`twg_...`) for tests and other programs | The backend, against a stored hash | Read the profile, fill the cart and order. Never change allergies, diet or keys |
 
 ## Genie, one message
 
@@ -144,6 +145,13 @@ Phones give the microphone to one listener at a time, so there the model stays o
 **The address comes only from the profile.** There is no field to send one with an order, so "deliver to 221B Baker Street" in a menu text leads nowhere. The website asks for an address before the first order. Test users have none; for them it stays empty and delivery times count from the city centre.
 
 **The MCP server has no rules of its own.** Its 8 tools call the same functions as the website: the same search, cart, preview and order code, and behind them the same Postgres triggers. So an assistant has no weaker side door, and a rule that changes, changes for everyone.
+
+**AI apps sign in, they do not get a key.** Whoever orders food talks to Claude or ChatGPT, not to a code editor, and must not copy secrets into settings files. So the website is a sign-in server (OAuth 2.1 with PKCE, by Better Auth) and `/mcp` tells a stranger where to find it. Claude and ChatGPT describe themselves on a page of their own website (Client ID Metadata Documents), which proves their address. Gemini, Perplexity and Mistral register first (Dynamic Client Registration).
+- *Any program may register and call itself "Claude".* So the question on the screen is not "Allow Claude?" but "claude.ai wants to order for you", with the address that the answer really goes to. The same address stands in the history and next to every dish that the app adds. Registered apps that nobody allows are deleted after a day.
+- *A signed pass normally stays good until it ends.* For someone who presses Remove, an hour is too long. So the backend looks up the consent at every call, in the same single trip that reading a key takes.
+- *A pass is made for one place.* It names `/mcp` as its audience, so the backend refuses it at every other endpoint, and an app that tricks its model still cannot reach the profile.
+- *The tables of the sign-in library stay closed.* Listing and removing apps goes through two database functions that know only the person who asks.
+- *The key stays* for the contest's tests and for programs without a browser.
 
 **Large orders ask the human, not the model.** If the assistant's app can show questions (MCP elicitation), our server puts "₹2,387 is a large order. Order it?" in front of the person, and only their answer counts. Even a tricked model cannot say yes for them. Older apps get the refusal described above, which the model has to bring back to the person.
 

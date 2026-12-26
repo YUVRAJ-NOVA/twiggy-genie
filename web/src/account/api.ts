@@ -39,6 +39,10 @@ export type Key = z.infer<typeof keySchema>;
 const newKeySchema = keySchema.extend({ token: z.string() });
 export type NewKey = z.infer<typeof newKeySchema>;
 
+/** An AI app that signed in, such as Claude. Its name is where it lives, for example claude.ai. */
+const appSchema = z.object({ id: z.string(), name: z.string(), connected_at: z.string(), last_used_at: z.string().nullable() });
+export type App = z.infer<typeof appSchema>;
+
 const eventSchema = z.object({ at: z.string(), kind: z.string(), what: z.string(), by: z.string() });
 export type Event = z.infer<typeof eventSchema>;
 
@@ -83,3 +87,5 @@ export const getHistory = () => ask("/api/history", z.array(eventSchema));
 export const getKeys = () => ask("/api/tokens", z.array(keySchema));
 export const makeKey = (name: string, days: number | null) => ask("/api/tokens", newKeySchema, "POST", { name, days });
 export const removeKey = (id: string) => ask(`/api/tokens/${id}`, z.undefined(), "DELETE");
+export const getApps = () => ask("/api/apps", z.array(appSchema));
+export const removeApp = (id: string) => ask(`/api/apps/${encodeURIComponent(id)}`, z.undefined(), "DELETE");

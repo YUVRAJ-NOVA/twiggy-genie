@@ -139,9 +139,23 @@ function Stack({ cart }: { cart: Cart }) {
 function Box({ line, cart }: { line: Line; cart: Cart }) {
   const put = usePutDish();
   const change = useCartChange();
+  const tell = useNotice((s) => s.tell);
+  const [leaving, setLeaving] = useState(false);
   const { eater } = line;
   const dish = asDish(line, cart);
-  const set = (quantity: number) => void (eater ? change(takeOut(eater.id, line.dish_id)) : put(dish, quantity));
+  const set = (quantity: number) => void (eater ? takeFrom(eater.id) : put(dish, quantity));
+
+  /** The dish of a friend fades at once and leaves when the server has agreed. */
+  async function takeFrom(friend: string) {
+    setLeaving(true);
+    try {
+      await change(takeOut(friend, line.dish_id));
+    } catch {
+      tell({ text: `${line.name} is still in the dabba. Try again` });
+    }
+    setLeaving(false);
+  }
+
   const problem = line.problems[0];
   const why =
     problem &&
@@ -153,7 +167,7 @@ function Box({ line, cart }: { line: Line; cart: Cart }) {
     }[problem.reason];
 
   return (
-    <div className={`tier ${problem ? "tier-blocked" : ""}`}>
+    <div inert={leaving} className={`tier transition-opacity ${problem ? "tier-blocked" : ""} ${leaving ? "opacity-40" : ""}`}>
       <div className="flex items-center gap-3">
         <span className={`block size-16 shrink-0 drop-shadow-[2px_4px_0_#0003] ${problem ? "grayscale" : ""}`}>
           <FoodArt food={line.food} uid={`box-${eater?.id}-${line.dish_id}`} />

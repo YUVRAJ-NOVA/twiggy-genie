@@ -1,56 +1,45 @@
-/** What each AI app needs to find Twiggy. The formats come from the documentation of each app. */
-
-type Setup = {
-  /** Opens the app with everything filled in. */
-  link?: string;
-  /** Everything to paste, with the key already inside. */
-  paste: string;
-  where: string;
+/**
+ * AI apps that people chat with every day, and how each one adds Twiggy. The person signs in and
+ * presses "Allow", so nobody ever sees or copies a key.
+ *
+ * Menu names and conditions come from the help page of each app (checked in December 2026).
+ */
+export type Assistant = {
+  /** Where to add Twiggy. */
+  open: string;
+  steps: string[];
+  /** What to know before starting. */
+  note?: string;
 };
 
-const pretty = (value: unknown) => JSON.stringify(value, null, 2);
-
-const command = (tool: string) => (url: string, key: string): Setup => ({
-  paste: `${tool} mcp add --transport http twiggy ${url} --header "Authorization: Bearer ${key}"`,
-  where: "Paste it into a terminal.",
-});
-
-export const ASSISTANTS: Record<string, (url: string, key: string) => Setup> = {
-  Claude: (url, key) => ({
-    // Claude Desktop starts a small helper, which adds the key. No space after the colon: on
-    // Windows it would be cut there.
-    paste: pretty({
-      mcpServers: {
-        twiggy: {
-          command: "npx",
-          args: ["-y", "mcp-remote", url, "--header", "Authorization:${TWIGGY_KEY}"],
-          env: { TWIGGY_KEY: `Bearer ${key}` },
-        },
-      },
-    }),
-    where: "In Claude Desktop: Settings, Developer, Edit Config. Paste, save, then quit and open Claude again. Needs Node.js.",
-  }),
-  "Claude Code": command("claude"),
-  Cursor: (url, key) => {
-    const server = { url, headers: { Authorization: `Bearer ${key}` } };
-    const config = encodeURIComponent(btoa(JSON.stringify(server)));
-    return {
-      link: `cursor://anysphere.cursor-deeplink/mcp/install?name=twiggy&config=${config}`,
-      paste: pretty({ mcpServers: { twiggy: server } }),
-      where: "Or paste it into the file .cursor/mcp.json in your home folder.",
-    };
+export const ASSISTANTS: Record<string, Assistant> = {
+  Claude: {
+    open: "https://claude.ai/customize/connectors",
+    steps: ["Add custom connector", "Paste the link, then Add", "Connect"],
+    note: "Works with a free account. Set it up on a computer, then use it on your phone too.",
   },
-  "VS Code": (url, key) => {
-    const server = { type: "http", url, headers: { Authorization: `Bearer ${key}` } };
-    return {
-      link: `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: "twiggy", ...server }))}`,
-      paste: pretty({ servers: { twiggy: server } }),
-      where: "Or paste it into the file .vscode/mcp.json in your project.",
-    };
+  ChatGPT: {
+    open: "https://chatgpt.com/plugins",
+    steps: ["Press +, then Add custom MCP server", "Paste the link, choose OAuth", "Create as a plugin"],
+    note: "Ordering needs ChatGPT Business, Enterprise or Edu. Pro can only look.",
   },
-  "Gemini CLI": command("gemini"),
-  Other: (url, key) => ({
-    paste: `${url}\nAuthorization: Bearer ${key}`,
-    where: "Any app that can use an MCP server needs this address and this header.",
-  }),
+  Perplexity: {
+    open: "https://www.perplexity.ai",
+    steps: ["Plugins, then Add custom", "Add MCP connector, then Remote", "Paste the link"],
+    note: "Needs Pro, Max or Enterprise.",
+  },
+  Grok: {
+    open: "https://grok.com/connectors",
+    steps: ["New Connector", "Custom", "Paste the link"],
+  },
+  Mistral: {
+    open: "https://chat.mistral.ai",
+    steps: ["Connectors, then Add Connector", "Custom MCP Connector", "Paste the link"],
+    note: "Works with a free account.",
+  },
+  Gemini: {
+    open: "https://gemini.google.com",
+    steps: ["Settings, then Connected Apps", "Add a custom app", "Paste the link"],
+    note: "Google allows this only in the US for now.",
+  },
 };

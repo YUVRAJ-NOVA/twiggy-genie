@@ -61,7 +61,7 @@ export function useNews() {
       const late = changing && orders.some((o) => o.id === changing.order_id && o.status !== "PLACED" && o.status !== "CANCELLED");
       if (late) useNotice.getState().tell({ text: "Time is up. The kitchen started with your order as it was" });
       if ((changed || late) && !isSending()) void client.invalidateQueries({ queryKey: ["cart"] });
-      if (changed || late) for (const what of ["orders", "keys", "history"]) void client.invalidateQueries({ queryKey: [what] });
+      if (changed || late) for (const what of ["orders", "keys", "apps", "history"]) void client.invalidateQueries({ queryKey: [what] });
     };
     // The browser repairs a broken line by itself, but gives up after an error such as 503.
     const connect = () => {

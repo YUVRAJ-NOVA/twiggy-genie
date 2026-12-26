@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 
 from twiggy.accounts import (
+    ConnectedApp,
     CreatedToken,
     Event,
     NewToken,
@@ -17,9 +18,11 @@ from twiggy.accounts import (
     change_profile,
     create_token,
     delete_token,
+    list_apps,
     list_events,
     list_tokens,
     read_profile,
+    remove_app,
 )
 from twiggy.api.deps import Engine, OpenCounter, SomePerson, WebsitePerson, known_city
 from twiggy.delivery import Point
@@ -82,3 +85,15 @@ async def remove_token(engine: Engine, person: WebsitePerson, token_id: uuid.UUI
     if not await delete_token(engine, person, token_id):
         # The same answer for "not yours" and "does not exist", so nobody can probe.
         raise HTTPException(404, "There is no such key.")
+
+
+@router.get("/apps")
+async def apps(engine: Engine, person: WebsitePerson) -> list[ConnectedApp]:
+    """AI apps, such as Claude, that this person signed in to Twiggy with."""
+    return await list_apps(engine, person)
+
+
+@router.delete("/apps/{app_id}", status_code=204)
+async def disconnect(engine: Engine, person: WebsitePerson, app_id: str) -> None:
+    if not await remove_app(engine, person, app_id):
+        raise HTTPException(404, "There is no such app.")

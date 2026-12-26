@@ -22,6 +22,8 @@ NOT_PERSONAL = {"policies", "alembic_version"}
 SIGN_IN = {
     *("auth_users", "auth_sessions", "auth_accounts"),
     *("auth_verifications", "auth_keys", "auth_rate_limits"),
+    *("auth_apps", "auth_app_resources", "auth_app_uses", "auth_app_consents"),
+    *("auth_app_refresh_tokens", "auth_app_access_tokens", "auth_app_assertions"),
 }
 
 # These answer strangers. Add a path here only if it shows nothing about any person.

@@ -96,8 +96,9 @@ SomeFriend = Annotated[Person, Depends(get_friend)]
 
 
 async def get_website_person(person: SomePerson) -> Person:
-    """An AI assistant holds only a key. It must never be able to change someone's allergies,
-    or make more keys for itself, even if a menu text tricks it into trying."""
+    """An AI assistant holds only a key, or a pass for the MCP server. It must never be able to
+    change someone's allergies, or let in more assistants, even if a menu text tricks it into
+    trying."""
     if person.door is not Door.WEBSITE:
         raise HTTPException(403, "This can only be changed on Twiggy's website.")
     return person

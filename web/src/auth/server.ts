@@ -1,4 +1,5 @@
 import "server-only";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { betterAuth } from "better-auth";
 import { Pool } from "pg";
 import { refuseLeakedPasswords } from "./leaked-password";
@@ -16,14 +17,14 @@ const databaseUrl = () => required("TWIGGY_DATABASE_URL").replace(/^["']|["']$/g
 /** Vercel gives only the name of the website, such as "twiggy-genie.vercel.app". */
 function ownAddress(): string {
   const { TWIGGY_WEB_URL, VERCEL_PROJECT_PRODUCTION_URL } = process.env;
-  if (TWIGGY_WEB_URL) return TWIGGY_WEB_URL;
+  if (TWIGGY_WEB_URL) return TWIGGY_WEB_URL.replace(/\/+$/, "");
   return VERCEL_PROJECT_PRODUCTION_URL ? `https://${VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000";
 }
 
 function create() {
   const site = ownAddress();
   return betterAuth({
-    ...authOptions,
+    ...authOptions(site, fetchClientMetadataResource),
     baseURL: site,
     secret: required("TWIGGY_AUTH_SECRET"),
     trustedOrigins: process.env.NODE_ENV === "development" ? [site, "http://127.0.0.1:3000"] : [site],

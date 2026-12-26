@@ -6,6 +6,8 @@ and their simulated orders stay in the database; nobody is charged anything.
 
 import asyncio
 import json
+import re
+import secrets
 import sys
 import time
 from typing import Any
@@ -18,6 +20,7 @@ TOOLS = {
     *("search_restaurants", "get_menu", "add_to_cart", "view_cart", "preview_order"),
     *("place_order", "track_order", "cancel_order"),
 }
+CLAUDE = "https://claude.ai/oauth/mcp-oauth-client-metadata"
 PROFILE = {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}
 
 
@@ -31,6 +34,32 @@ class Report:
         print(f"  {'ok  ' if good else 'FAIL'}  {now - self._since:5.1f} s  {what}")
         self._since = now
         self.failed += not good
+
+
+async def check_sign_in_for_apps(site: str, web: httpx.AsyncClient, report: Report) -> None:
+    """Goes the way that Claude goes, up to the page where the person presses "Allow"."""
+    refused = await web.post("/mcp", json={})
+    where = re.search(r'resource_metadata="([^"]+)"', refused.headers.get("www-authenticate", ""))
+    report.add(refused.status_code == 401 and where, "/mcp asks strangers to sign in")
+    if not where:
+        return
+    server = (await web.get(where[1])).json()
+    signs = (await web.get(f"{site}/.well-known/oauth-authorization-server")).json()
+    right = server["resource"] == f"{site}/mcp" and server["authorization_servers"] == [site]
+    report.add(right and signs["issuer"] == site, "AI apps find out where to sign in")
+    question = {
+        "client_id": CLAUDE,
+        "redirect_uri": "https://claude.ai/api/mcp/auth_callback",
+        "response_type": "code",
+        "scope": "order_food offline_access",
+        "state": secrets.token_urlsafe(16),
+        "code_challenge": secrets.token_urlsafe(32),
+        "code_challenge_method": "S256",
+        "resource": f"{site}/mcp",
+    }
+    page = (await web.get(signs["authorization_endpoint"], params=question)).headers
+    asks = "/connect?" in page.get("location", "") and "sig=" in page.get("location", "")
+    report.add(asks, "Claude may ask for permission")
 
 
 async def check(site: str, report: Report) -> None:
@@ -47,7 +76,7 @@ async def check(site: str, report: Report) -> None:
         session = await web.get("/api/auth/get-session")
         report.add(session.status_code == 200, "Sign-in is ready")
         report.add((await web.get("/api/me")).status_code == 401, "A stranger sees no profile")
-        report.add((await web.post("/mcp", json={})).status_code == 401, "/mcp needs a key")
+        await check_sign_in_for_apps(site, web, report)
         answer = await web.post("/api/eval/token", json=PROFILE)
         report.add(answer.status_code == 200, "A test token without signing in")
         headers = {"Authorization": f"Bearer {answer.json()['token']}"}

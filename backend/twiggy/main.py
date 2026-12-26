@@ -26,7 +26,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     engine = create_engine(settings)
     app.state.engine = engine
-    app.state.keeper = DoorKeeper(engine)
+    app.state.keeper = DoorKeeper(engine, settings.web_url)
     app.state.bell = Bell(settings)
     app.state.limiter = MovingWindowRateLimiter(MemoryStorage())
     app.state.kitchen = Kitchen(engine)

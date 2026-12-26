@@ -6,7 +6,7 @@ import type { Refusal } from "@/cart/api";
 import type { Allergen, Diet, PlateDish } from "@/kitchen/api";
 import { useTaste } from "@/kitchen/store";
 import type { Order } from "@/order/api";
-import type { Key } from "./api";
+import type { App, Key } from "./api";
 import { useProfile } from "./profile-keeper";
 
 /** Something that Genie must not do before the person says yes. */
@@ -15,6 +15,7 @@ export type Question =
   | { about: "allergen"; allergen: Allergen }
   | { about: "diet"; to: Diet }
   | { about: "key"; key: Key }
+  | { about: "app"; app: App }
   | { about: "new_cart"; dish: PlateDish; quantity: number; from: { id: string; name: string } }
   | { about: "refused"; refusal: Refusal; dish: PlateDish; insteadOf?: string }
   | { about: "empty_cart" }

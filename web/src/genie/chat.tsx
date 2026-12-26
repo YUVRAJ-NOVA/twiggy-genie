@@ -115,7 +115,7 @@ function Talk({ before, hello, starters, first, onClose }: { before: GenieMessag
       // Someone who has to type a password or look at a page needs their eyes.
       if (dataOf(message, "page")?.page === "password") voice.stop();
       else voice.answer(aloud(message), listenFor(message));
-      for (const what of ["cart", "orders", "me", "keys", "history"]) void client.invalidateQueries({ queryKey: [what] });
+      for (const what of ["cart", "orders", "me", "keys", "apps", "history"]) void client.invalidateQueries({ queryKey: [what] });
     },
   });
   const busy = status === "submitted" || status === "streaming";

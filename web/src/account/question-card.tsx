@@ -11,7 +11,8 @@ import { AllergenIcon, DietMark } from "@/kitchen/icons";
 import { useTaste } from "@/kitchen/store";
 import { CancelOrder, HoldAnyway } from "@/order/questions";
 import { Scooter } from "@/order/scooter";
-import { removeKey, saveProfile, type ProfileChange } from "./api";
+import { removeApp, removeKey, saveProfile, type ProfileChange } from "./api";
+import { Cable } from "./cable";
 import { Card } from "./card";
 import { useQuestion, type Question } from "./choices";
 import { useProfile } from "./profile-keeper";
@@ -31,6 +32,8 @@ export function QuestionCard() {
       return <Loosen to={question.to} onClose={close} />;
     case "key":
       return <DropKey apiKey={question.key} onClose={close} />;
+    case "app":
+      return <DropApp app={question.app} onClose={close} />;
     case "new_cart":
       return <NewCart question={question} onClose={close} />;
     case "refused":
@@ -241,6 +244,31 @@ function DropKey({ apiKey, onClose }: { apiKey: Extract<Question, { about: "key"
       }}
     >
       <p>It cannot order for you any more. To let it in again, you need a new key.</p>
+    </Card>
+  );
+}
+
+function DropApp({ app, onClose }: { app: Extract<Question, { about: "app" }>["app"]; onClose: () => void }) {
+  const client = useQueryClient();
+  return (
+    <Card
+      title={`Stop ${app.name}?`}
+      picture={
+        <div className="grid h-36 place-items-center">
+          <Cable connected={false} />
+        </div>
+      }
+      yes="Yes, disconnect"
+      no="No, keep it"
+      careful
+      onClose={onClose}
+      onYes={async () => {
+        await removeApp(app.id);
+        await client.invalidateQueries({ queryKey: ["apps"] });
+        client.invalidateQueries({ queryKey: ["history"] });
+      }}
+    >
+      <p>It cannot order for you any more, from this moment. You can connect it again later.</p>
     </Card>
   );
 }

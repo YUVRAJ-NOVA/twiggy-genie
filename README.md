@@ -1,8 +1,8 @@
 # Twiggy Genie
 
-Order food in your own words, from Genie's web chat or any AI assistant that supports MCP. Every dish is checked against the user's diet and allergies in code, not just in the prompt.
+Order food in your own words, from Genie's web chat or from the AI app you already use, such as Claude. Every dish is checked against the user's diet and allergies in code, not just in the prompt.
 
-**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, search that understands typos, Hindi words and "no peanuts", accounts, keys for AI assistants, a cart that checks every dish again, orders that need a confirmation id, holding, changing and cancelling an order with the money worked out, live tracking, the MCP server with its 8 tools, the interactive home page, and Genie, the chat that decides, shows the bill and waits for a yes.
+**Status:** under construction. Working today: Postgres database with the full dataset, diet and allergen rules tested on every dish, search that understands typos, Hindi words and "no peanuts", accounts, connecting Claude, ChatGPT and other AI apps with one link, a cart that checks every dish again, orders that need a confirmation id, holding, changing and cancelling an order with the money worked out, live tracking, the MCP server with its 8 tools, the interactive home page, and Genie, the chat that decides, shows the bill and waits for a yes.
 
 ## Run it
 
@@ -22,7 +22,7 @@ pnpm dev             # starts the backend and the website
 | Open | What you see |
 | --- | --- |
 | http://localhost:3000 | Website |
-| http://localhost:3000/mcp | MCP server, for AI assistants with a key |
+| http://localhost:3000/mcp | MCP server, for AI apps |
 | http://127.0.0.1:8000/docs | Backend API, with a try-it-out page |
 
 Press `Ctrl + C` to stop both.
@@ -105,13 +105,31 @@ Invoke-RestMethod -Method Post http://localhost:3000/api/eval/token -ContentType
 
 Every call creates a new user with that profile and returns `{"token": "twg_..."}`. It works for 30 days as the bearer token of the MCP server and of the API.
 
-## Connect an AI assistant
+## Order from Claude, ChatGPT and other AI apps
 
-The MCP server is at `/mcp` (Streamable HTTP). It needs the header `Authorization: Bearer <token>`.
+People order food in the AI app that they already talk to. So Twiggy connects the way those apps connect everything else: paste one link, sign in, press **Allow**. Nobody sees or copies a key.
 
-**With your own account:** sign in, open the account page and choose Claude, Claude Code, Cursor, VS Code or Gemini CLI. You get everything ready to paste, or one button that sets it up. The page tells you when the assistant has arrived.
+1. Sign in, open the account page and choose your app under **Order from my AI app**.
+2. Copy Twiggy's link (`https://<your-site>/mcp`) and add it in the app. The page shows where.
+3. The app opens Twiggy. Sign in and press **Allow**.
+4. Ask: *Order something spicy under ₹300 from Twiggy.*
 
-**With a test token,** for example in the MCP Inspector:
+| App | Who can add Twiggy (December 2026) |
+| --- | --- |
+| Claude | Everyone, also with a free account. Add it on a computer, then use it on the phone too |
+| ChatGPT | Ordering needs Business, Enterprise or Edu. Pro can only look |
+| Perplexity | Pro, Max and Enterprise |
+| Grok | xAI names no plan |
+| Mistral | Everyone, also with a free account |
+| Gemini | Personal accounts in the US |
+
+These rules belong to the apps and change often. They are in `web/src/account/assistants.ts`. We tested the sign-in with the official MCP client, introducing itself in both ways that these apps use.
+
+An app gets only what the 8 tools below can do. It can never change the allergies, the diet or the address. **Remove** on the account page stops it in the same second.
+
+These apps run on the internet, so they need the public address and cannot reach `localhost`.
+
+**With a key instead,** for tests and other programs: take a test token from above, or press **I need a key for another program** on the account page. Send it as `Authorization: Bearer <token>`:
 
 ```bash
 npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
@@ -132,8 +150,6 @@ Without `--cli ... --method tools/list` it opens in the browser. Choose Streamab
 | `cancel_order` | Cancels and gives the money back, until the cooking starts |
 
 A refusal is a normal answer with `isError: true` and a code the assistant can act on, such as `ALLERGEN`, `OTHER_RESTAURANT` or `HIGH_VALUE_CONFIRMATION_REQUIRED`.
-
-Claude Desktop on your computer can use `localhost`. Websites such as claude.ai cannot; they need a public address.
 
 ## Try the cart
 
@@ -183,7 +199,7 @@ The website and the backend run together on [Vercel](https://vercel.com), on its
 pnpm check:live https://your-project.vercel.app
 ```
 
-It asks for a test token, connects to `/mcp`, places an order and cancels it.
+It looks if AI apps can find the sign-in, asks for a test token, connects to `/mcp`, places an order and cancels it.
 
 From then on, every push to `main` goes online by itself. Each deployment first updates the tables and compares the menu; if that fails, the old version stays online.
 
@@ -222,7 +238,7 @@ Database tests create a temporary schema and delete it afterwards, so your data 
 | `web/src/cart` | The dabba: cart bar, panel and its questions |
 | `web/src/order` | The bill, slide to order, and old orders |
 | `web/src/genie` | The chat, its cards and the lamp |
-| `web/src/account`, `web/src/auth` | Sign-in, profile and keys |
+| `web/src/account`, `web/src/auth` | Sign-in, profile, and the AI apps that someone allowed |
 | `web/src/food` | All 46 foods, drawn in code. No image files |
 | `data` | Contest dataset, unchanged |
 | `docs/DATASET.md` | What we found in the data and the rules we chose |

@@ -5,7 +5,8 @@ import { Pool } from "pg";
 import { authOptions } from "../src/auth/options.ts";
 
 const database = new Pool({ connectionString: process.env.TWIGGY_DATABASE_URL });
-const options: BetterAuthOptions = { ...authOptions, baseURL: "http://localhost", secret: "only-for-this-check-".repeat(2), database };
+const site = "http://localhost";
+const options: BetterAuthOptions = { ...authOptions(site, fetch), baseURL: site, secret: "only-for-this-check-".repeat(2), database };
 const { toBeCreated, toBeAdded } = await getMigrations(options);
 await database.end();
 
