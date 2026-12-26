@@ -11,9 +11,12 @@ import { ALLERGEN_LABEL, DIET_LABEL, type PlateDish } from "@/kitchen/api";
 import { DietMark } from "@/kitchen/icons";
 import { goOn } from "@/order/api";
 import { clock, momentOf, useLive, useServerNow } from "@/order/live";
-import type { Cart, Line } from "./api";
+import { Face } from "@/party/face";
+import { Friends } from "@/party/friends";
+import { Split } from "@/party/split";
+import { takeOut, type Cart, type Line } from "./api";
 import { Tiffin } from "./tiffin";
-import { asDish, useCart, useCartUi, usePutDish } from "./use-cart";
+import { asDish, useCart, useCartChange, useCartUi, usePutDish } from "./use-cart";
 
 const settle = { type: "spring", stiffness: 380, damping: 26 } as const;
 
@@ -81,6 +84,7 @@ function Inside({ cart, onClose }: { cart: Cart; onClose: () => void }) {
           </div>
         ) : (
           <>
+            {cart.party && <Friends cart={cart} />}
             <Stack cart={cart} />
             <More cart={cart} />
             {cart.changing ? (
@@ -94,6 +98,7 @@ function Inside({ cart, onClose }: { cart: Cart; onClose: () => void }) {
                 Empty the dabba
               </button>
             )}
+            {!cart.changing && !cart.party && <Friends cart={cart} />}
           </>
         )}
       </div>
@@ -115,7 +120,7 @@ function Stack({ cart }: { cart: Cart }) {
         <AnimatePresence initial={false}>
           {cart.lines.map((line) => (
             <motion.li
-              key={line.dish_id}
+              key={`${line.eater?.id}-${line.dish_id}`}
               layout
               initial={{ y: -70, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -133,8 +138,10 @@ function Stack({ cart }: { cart: Cart }) {
 
 function Box({ line, cart }: { line: Line; cart: Cart }) {
   const put = usePutDish();
+  const change = useCartChange();
+  const { eater } = line;
   const dish = asDish(line, cart);
-  const set = (quantity: number) => void put(dish, quantity);
+  const set = (quantity: number) => void (eater ? change(takeOut(eater.id, line.dish_id)) : put(dish, quantity));
   const problem = line.problems[0];
   const why =
     problem &&
@@ -149,23 +156,35 @@ function Box({ line, cart }: { line: Line; cart: Cart }) {
     <div className={`tier ${problem ? "tier-blocked" : ""}`}>
       <div className="flex items-center gap-3">
         <span className={`block size-16 shrink-0 drop-shadow-[2px_4px_0_#0003] ${problem ? "grayscale" : ""}`}>
-          <FoodArt food={line.food} uid={`box-${line.dish_id}`} />
+          <FoodArt food={line.food} uid={`box-${eater?.id}-${line.dish_id}`} />
         </span>
         <div className="min-w-0 flex-1 font-display leading-tight">
           <p className={`text-lg leading-tight font-bold text-balance ${problem ? "line-through decoration-2" : ""}`}>{line.name}</p>
           {problem ? (
-            <p className="font-bold text-[#a3190f]">{why}</p>
+            <p className="font-bold text-[#a3190f]">{eater ? `Not safe for ${eater.name} any more` : why}</p>
           ) : (
             <p className="mt-0.5 flex items-center gap-1.5 font-semibold tabular-nums">
               <span className="size-4"><DietMark of={line.veg_type === "egg" ? "eggetarian" : line.veg_type} /></span>₹{line.price * line.quantity}
             </p>
           )}
-          {line.added_by !== "website" && <p className="text-sm font-semibold text-coal/70">Added by {line.added_by}</p>}
+          {eater && (
+            <p className="mt-1 flex items-center gap-1.5 font-semibold">
+              <Face name={eater.name} id={eater.id} small /> {eater.name}
+            </p>
+          )}
+          {!eater && line.added_by !== "website" && <p className="text-sm font-semibold text-coal/70">Added by {line.added_by}</p>}
         </div>
         {problem ? (
           <button type="button" onClick={() => set(0)} className="focus-ring min-h-11 shrink-0 cursor-pointer rounded-full bg-[#b3231a] px-4 font-display font-semibold text-white">
             Take out
           </button>
+        ) : eater ? (
+          <span className="flex shrink-0 items-center gap-1 font-display text-xl font-bold tabular-nums">
+            {line.quantity}×
+            <button type="button" onClick={() => set(0)} aria-label={`Take out ${line.name} of ${eater.name}`} className="focus-ring grid size-11 cursor-pointer place-items-center rounded-full text-2xl leading-none hover:bg-black/8">
+              ×
+            </button>
+          </span>
         ) : (
           <Amount name={line.name} quantity={line.quantity} onChange={set} />
         )}
@@ -281,6 +300,7 @@ function Foot({ cart }: { cart: Cart }) {
         <p className="text-5xl leading-none font-bold tabular-nums">₹{total}</p>
         {minutes !== null && <p className="text-2xl leading-none font-bold tabular-nums">{minutes} min</p>}
       </div>
+      <Split lines={cart.lines} />
       {changing && cart.lines.length > 0 && (
         <p className="mt-2 flex justify-between text-lg font-semibold tabular-nums">
           <span className="text-white/75">₹{changing.paid} paid</span>

@@ -1099,7 +1099,8 @@ async def show(ctx: RunContext[Turn], page: Page) -> str:
     me: the whole profile with name, email, diet, allergies and address. orders: earlier orders,
     payments and refunds. assistants: AI apps that may order, their keys, and connecting a new one.
     changes: who changed what in the account. restaurants: all restaurants here by name, and how
-    many there are. help: only for "what can you do?".
+    many there are. friends: a link, so that friends add their own dishes to this cart, each checked
+    against their own allergies. help: only for "what can you do?".
     The others open a place to change exactly that, for when no new value was said: address, name,
     city, diet, allergies, budget, password, sign_out, delete_account.
     """

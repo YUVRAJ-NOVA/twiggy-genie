@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { ask, Refused } from "@/account/api";
+import { eaterSchema } from "@/cart/api";
 import { ALLERGENS, DIETS } from "@/kitchen/api";
 
 const lineSchema = z.object({
   dish_id: z.string(),
+  eater: eaterSchema.nullable(),
   food: z.string(),
   name: z.string(),
   quantity: z.number(),

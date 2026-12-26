@@ -11,7 +11,7 @@ from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from twiggy.accounts import DoorKeeper
-from twiggy.api import cart, chat, eval, explore, live, me, orders, search, status
+from twiggy.api import cart, chat, eval, explore, live, me, orders, parties, search, status
 from twiggy.assistant import Services, build_mcp, mcp_app
 from twiggy.db import PersonGone, create_engine
 from twiggy.genie import Genie
@@ -58,6 +58,7 @@ app.include_router(search.router)
 app.include_router(me.router)
 app.include_router(cart.router)
 app.include_router(orders.router)
+app.include_router(parties.router)
 app.include_router(live.router)
 app.include_router(chat.router)
 app.include_router(eval.router)

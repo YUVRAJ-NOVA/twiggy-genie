@@ -27,6 +27,7 @@ from twiggy.accounts import Person
 from twiggy.carts import (
     Cart,
     Customer,
+    Eater,
     From,
     OnlyThisOrder,
     clear_cart,
@@ -47,6 +48,8 @@ from twiggy.tables import (
     OrderItemRow,
     OrderPaymentRow,
     OrderRow,
+    PartyItemRow,
+    PartyRow,
     UserRow,
 )
 
@@ -70,6 +73,8 @@ class SecondQuestion(BaseModel):
 
 class BillLine(BaseModel):
     dish_id: str
+    eater: Eater | None = None
+    """The friend who gets it. None: whoever orders."""
     food: str
     name: str
     quantity: int
@@ -214,7 +219,10 @@ def _fingerprint(customer: Customer, cart: Cart) -> str:
     seen = {
         "cart": cart.version,
         "restaurant": cart.restaurant and cart.restaurant.id,
-        "lines": [[line.dish_id, line.quantity, line.price] for line in cart.lines],
+        "lines": [
+            [line.dish_id, line.quantity, line.price, *([str(line.eater.id)] if line.eater else [])]
+            for line in cart.lines
+        ],
         "total": cart.total,
         "to": [customer.rules.city, customer.address, customer.home],
         "rules": [customer.rules.diet, sorted(customer.rules.avoid)],
@@ -387,6 +395,13 @@ async def place(
                 session, counter, person, confirmation, customer, restaurant, cart
             )
             await clear_cart(session, person)
+            if not cart.changing:
+                # The party is over. The friends now see how far their food is.
+                await session.execute(
+                    update(PartyRow)
+                    .where(PartyRow.host_id == person.id, PartyRow.closed_at.is_(None))
+                    .values(closed_at=func.now(), order_id=order_id)
+                )
             [order] = await _orders(session, counter, OrderRow.id == order_id)
             return order
         await session.execute(
@@ -493,7 +508,13 @@ async def _add_lines(
     await session.execute(
         insert(OrderItemRow).values(
             [
-                {**line.model_dump(mode="json"), **same, "place": place}
+                {
+                    **line.model_dump(mode="json", exclude={"eater"}),
+                    **same,
+                    "place": place,
+                    "eater_id": line.eater.id if line.eater else None,
+                    "eater_name": line.eater.name if line.eater else None,
+                }
                 for place, line in enumerate(_bill_lines(cart))
             ]
         )
@@ -575,26 +596,32 @@ async def hold(
             changing=order_id,
         )
         # A dish that is not safe or not on sale any more stays out.
-        await session.execute(
-            insert(CartItemRow).from_select(
-                ["user_id", "dish_id", "restaurant_id", "quantity", "added_by"],
+        for mine in (True, False):
+            who = OrderItemRow.user_id if mine else OrderItemRow.eater_id
+            lines = (
                 select(
                     OrderItemRow.user_id,
                     OrderItemRow.dish_id,
                     DishRow.restaurant_id,
                     OrderItemRow.quantity,
-                    literal(order.placed_by),
+                    literal(order.placed_by) if mine else OrderItemRow.eater_id,
                 )
                 .join(DishRow, DishRow.id == OrderItemRow.dish_id)
                 .join(OrderRow, OrderRow.id == OrderItemRow.order_id)
                 .where(
                     OrderItemRow.order_id == order_id,
                     OrderItemRow.revision == OrderRow.revision,
-                    func.may_have(OrderItemRow.user_id, OrderItemRow.dish_id),
+                    OrderItemRow.eater_id.is_(None) == mine,
+                    func.may_eat(OrderItemRow.user_id, OrderItemRow.dish_id, who),
                 )
-                .order_by(OrderItemRow.place),
+                .order_by(OrderItemRow.place)
             )
-        )
+            columns = ["dish_id", "restaurant_id", "quantity"]
+            await session.execute(
+                insert(CartItemRow).from_select(["user_id", *columns, "added_by"], lines)
+                if mine
+                else insert(PartyItemRow).from_select(["host_id", *columns, "eater_id"], lines)
+            )
         [order] = await _orders(session, counter, OrderRow.id == order_id)
         return order
 
@@ -636,7 +663,7 @@ async def cancel(engine: AsyncEngine, counter: Counter, person: Person, order_id
 # ---------- reading ----------
 
 
-def _status(row: OrderRow, times: Times, now: datetime) -> OrderStatus:
+def _status(row: Any, times: Times, now: datetime) -> OrderStatus:
     if row.cancelled_at is not None:
         return OrderStatus.CANCELLED
     reached = [OrderStatus.PLACED]
@@ -644,7 +671,8 @@ def _status(row: OrderRow, times: Times, now: datetime) -> OrderStatus:
     return reached[-1]
 
 
-def _order(row: OrderRow, now: datetime) -> Order:
+def progress(row: Any, now: datetime) -> tuple[Times, OrderStatus, int]:
+    """When each status begins, the status now, and the minutes that are left."""
     minute = timedelta(seconds=row.seconds_per_minute)
     times = Times(
         ACCEPTED=row.kitchen_at,
@@ -654,6 +682,11 @@ def _order(row: OrderRow, now: datetime) -> Order:
     )
     status = _status(row, times, now)
     left = min(row.minutes, math.ceil((times.DELIVERED - now) / minute))
+    return times, status, 0 if status is OrderStatus.CANCELLED else max(0, left)
+
+
+def _order(row: OrderRow, now: datetime) -> Order:
+    times, status, left = progress(row, now)
     return Order(
         id=row.id,
         status=status,
@@ -661,7 +694,7 @@ def _order(row: OrderRow, now: datetime) -> Order:
         lines=[],
         total=row.total,
         minutes=row.minutes,
-        minutes_left=0 if status is OrderStatus.CANCELLED else max(0, left),
+        minutes_left=left,
         city=row.city,
         address=row.address,
         placed_at=row.placed_at,
@@ -735,9 +768,16 @@ async def _orders(
             order.refunded = -sum(p.amount for p in order.payments if p.amount < 0)
         item = row.OrderItemRow
         order.lines.append(
-            BillLine.model_validate({name: getattr(item, name) for name in BillLine.model_fields})
+            BillLine(
+                **{n: getattr(item, n) for n in BillLine.model_fields if n != "eater"},
+                eater=Eater(id=item.eater_id, name=item.eater_name) if item.eater_id else None,
+            )
         )
-        if order.status not in (OrderStatus.DELIVERED, OrderStatus.CANCELLED):
+        # The rules of a friend are not the business of whoever reads this.
+        if item.eater_id is None and order.status not in (
+            OrderStatus.DELIVERED,
+            OrderStatus.CANCELLED,
+        ):
             rules = Rules(Diet(row.diet), frozenset(map(Allergen, row.allergens)), order.city)
             known = counter.menu.by_id.get(item.dish_id)
             found_now = problems(known.dish, known.restaurant, rules) if known else []

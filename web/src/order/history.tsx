@@ -38,9 +38,9 @@ export function OrderList({ onAgain }: { onAgain?: (id: string) => void }) {
           <li key={o.id}>
             <button type="button" onClick={() => track(o.id)} className="focus-ring flex w-full cursor-pointer items-center gap-4 rounded-3xl bg-white/8 p-3 pr-5 text-left transition-colors hover:bg-white/14">
             <span aria-hidden="true" className="flex shrink-0 [&>*+*]:-ml-8">
-              {o.lines.slice(0, 3).map((l) => (
-                <span key={l.dish_id} className="block size-14">
-                  <FoodArt food={l.food} uid={`${o.id}-${l.dish_id}`} />
+              {o.lines.slice(0, 3).map((l, i) => (
+                <span key={i} className="block size-14">
+                  <FoodArt food={l.food} uid={`${o.id}-${i}`} />
                 </span>
               ))}
             </span>

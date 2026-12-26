@@ -23,7 +23,7 @@ export function Ticket({
   const { diet, avoid } = useTaste();
   const cart = useCart();
   const put = usePutDish();
-  const inCart = cart?.lines.find((l) => l.dish_id === dish.id)?.quantity ?? 0;
+  const inCart = cart?.lines.find((l) => l.dish_id === dish.id && !l.eater)?.quantity ?? 0;
   useEffect(() => {
     if (!box.current?.open) box.current?.showModal();
   }, []);

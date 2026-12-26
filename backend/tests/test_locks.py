@@ -28,6 +28,8 @@ SIGN_IN = {
 FOR_EVERYONE = {
     *("/health", "/api/status", "/api/plate", "/api/foods", "/api/search"),
     *("/api/eval/token", "/api/hello"),
+    # Only with the secret link: a first name and a restaurant, or a seat of one's own.
+    *("/api/parties/{code}/invitation", "/api/parties/{code}/guests"),
 }
 
 

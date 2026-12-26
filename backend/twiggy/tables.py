@@ -266,6 +266,94 @@ class CartItemRow(Base):
     )
 
 
+class PartyRow(Base):
+    """Friends order together. The host shares a link, pays, and is the only one who says yes."""
+
+    __tablename__ = "parties"
+    __table_args__ = (
+        CheckConstraint("expires_at <= created_at + interval '1 day'", name="short_life"),
+        CheckConstraint("char_length(host_name) BETWEEN 1 AND 24", name="host_name"),
+        Index(
+            "ix_parties_one_open",
+            "host_id",
+            unique=True,
+            postgresql_where=text("closed_at IS NULL"),
+        ),
+        Index("ix_parties_order_id", "order_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    host_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), comment="Pays and says yes"
+    )
+    host_name: Mapped[str] = mapped_column(Text)
+    city: Mapped[str] = mapped_column(Text)
+    code: Mapped[str] = mapped_column(Text, unique=True, comment="The secret part of the link")
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
+    closed_at: Mapped[datetime | None] = mapped_column(
+        TIMESTAMP(timezone=True), comment="Ordered, or the host stopped it"
+    )
+    order_id: Mapped[str | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))
+
+
+class PartySeatRow(Base):
+    """A friend at the party. Someone without an account is a user who is deleted after a day."""
+
+    __tablename__ = "party_seats"
+    __table_args__ = (
+        CheckConstraint("char_length(name) BETWEEN 1 AND 24", name="name"),
+        Index("ix_party_seats_user_id", "user_id"),
+    )
+
+    party_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("parties.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    name: Mapped[str] = mapped_column(Text)
+    joined_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now())
+    done_at: Mapped[datetime | None] = mapped_column(
+        TIMESTAMP(timezone=True), comment="This friend has chosen everything"
+    )
+
+
+class PartyItemRow(Base):
+    """What a friend wants, in the host's cart. A trigger checks it against the friend's own diet
+    and allergies, not against those of the host."""
+
+    __tablename__ = "party_items"
+    __table_args__ = (
+        CheckConstraint("quantity BETWEEN 1 AND 100", name="quantity"),
+        CheckConstraint("eater_id <> host_id", name="a_friend"),
+        ForeignKeyConstraint(
+            ["host_id", "restaurant_id"],
+            ["carts.user_id", "carts.restaurant_id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["dish_id", "restaurant_id"],
+            ["dishes.id", "dishes.restaurant_id"],
+            ondelete="CASCADE",
+        ),
+        Index("ix_party_items_eater_id", "eater_id"),
+    )
+
+    host_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    eater_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    dish_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    restaurant_id: Mapped[str] = mapped_column(Text)
+    quantity: Mapped[int] = mapped_column(SmallInteger)
+    added_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.clock_timestamp()
+    )
+
+
 class ConfirmationRow(Base):
     """One bill that was shown. Its id works once, for a few minutes, for exactly that bill."""
 
@@ -357,9 +445,13 @@ class OrderItemRow(Base):
 
     order_id: Mapped[str] = mapped_column(Text, primary_key=True)
     revision: Mapped[int] = mapped_column(SmallInteger, primary_key=True, server_default="1")
-    dish_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    place: Mapped[int] = mapped_column(
+        SmallInteger, primary_key=True, comment="Same order as in the cart"
+    )
+    dish_id: Mapped[str] = mapped_column(Text)
     user_id: Mapped[uuid.UUID]
-    place: Mapped[int] = mapped_column(SmallInteger, comment="Same order as in the cart")
+    eater_id: Mapped[uuid.UUID | None] = mapped_column(comment="Empty: whoever ordered")
+    eater_name: Mapped[str | None] = mapped_column(Text, comment="Copied, for splitting the bill")
     name: Mapped[str] = mapped_column(Text)
     food: Mapped[str] = mapped_column(Text)
     veg_type: Mapped[str] = mapped_column(Text)

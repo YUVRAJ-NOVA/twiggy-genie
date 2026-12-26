@@ -38,6 +38,8 @@ WEBSITE = "twiggy-web"
 BACKEND = "twiggy-backend"
 
 KEY_START = "twg_"
+# The key of a friend without an account. It opens one shared dabba and nothing else.
+GUEST_START = "twf_"
 # Writing "last used" on every request would be wasteful.
 NOTE_USE_EVERY = timedelta(minutes=1)
 REMEMBERED = 10_000
@@ -48,6 +50,7 @@ class Door(StrEnum):
 
     WEBSITE = "website"
     KEY = "key"
+    GUEST = "guest"
 
 
 @dataclass(frozen=True, slots=True)
@@ -274,8 +277,10 @@ def _hash(token: str) -> str:
 _INFO = [getattr(UserTokenRow, name) for name in TokenInfo.model_fields]
 
 
-async def _add_token(session: AsyncSession, user_id: uuid.UUID, new: NewToken) -> CreatedToken:
-    token = KEY_START + secrets.token_urlsafe(32)
+async def add_token(
+    session: AsyncSession, user_id: uuid.UUID, new: NewToken, start: str = KEY_START
+) -> CreatedToken:
+    token = start + secrets.token_urlsafe(32)
     row = await session.execute(
         insert(UserTokenRow)
         .values(
@@ -312,7 +317,7 @@ async def create_token(engine: AsyncEngine, person: Person, new: NewToken) -> Cr
         if (count or 0) >= most:
             raise TooManyTokens
         await _note(session, person, [("key_made", new.name)])
-        return await _add_token(session, person.id, new)
+        return await add_token(session, person.id, new)
 
 
 async def delete_token(engine: AsyncEngine, person: Person, token_id: uuid.UUID) -> bool:
@@ -343,12 +348,16 @@ class DoorKeeper:
         self._looked_at = float("-inf")
         self._users: dict[str, uuid.UUID] = {}
 
-    async def let_in(self, bearer: str) -> Person:
+    async def let_in(self, bearer: str, *, guests: bool = False) -> Person:
+        """`guests` only where a friend without an account may go. The key was made with its first
+        letters, so a guest cannot turn it into another kind."""
         if bearer.startswith(KEY_START):
-            return await self._with_key(bearer)
+            return await self._with_key(bearer, Door.KEY)
+        if bearer.startswith(GUEST_START) and guests:
+            return await self._with_key(bearer, Door.GUEST)
         return await self._from_website(bearer)
 
-    async def _with_key(self, token: str) -> Person:
+    async def _with_key(self, token: str, door: Door) -> Person:
         now = datetime.now(UTC)
         async with quick_look(self._engine) as look:
             row = (
@@ -369,7 +378,7 @@ class DoorKeeper:
             ).one_or_none()
         if row is None:
             raise NotSignedIn
-        person = Person(row.user_id, Door.KEY, row.name)
+        person = Person(row.user_id, door, row.name)
         if row.last_used_at is None or now - row.last_used_at > NOTE_USE_EVERY:
             await self._note_use(row.id, person, now)
         return person
@@ -519,4 +528,4 @@ async def create_test_user(engine: AsyncEngine, profile: TestProfile) -> str:
         )
         if user_id is None:
             raise RuntimeError("Postgres did not return the new user")
-        return (await _add_token(session, user_id, NewToken(name="Test", days=days))).token
+        return (await add_token(session, user_id, NewToken(name="Test", days=days))).token

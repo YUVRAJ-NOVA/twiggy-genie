@@ -50,6 +50,8 @@ Sign in, tap the lamp and try:
 
 **Or just talk.** Tap the microphone and say `kuch teekha dikhao`. Genie reads the bill aloud and listens for your `haan`. The browser does the listening and speaking, so it works in Chrome, Edge and Safari, and no sound goes through our server. Chrome sends it to Google to understand it, like its own voice search. In Firefox the button is not there.
 
+**Order with friends.** Tap **Order with friends** in the dabba, or tell Genie. Share the link, the QR code or a WhatsApp message. Friends need no account: a name, what they eat, what they must not have. Everyone sees only dishes that are safe for them and adds their own. You see who is ready, pay, and are the only one who says yes. The bill is split by person.
+
 **Take your time.** Say `mujhe kuch... umm... teekha`, and Genie waits: three dots mean "go on", a closing ring means "I am about to answer". `Ek minute` gives you more time. A hesitant `haan umm` orders nothing; Genie asks again.
 
 Tap a green tick to see the tool call behind it, with its input and time.
@@ -216,6 +218,7 @@ Database tests create a temporary schema and delete it afterwards, so your data 
 | `backend/tests` | Backend tests |
 | `backend/evals` | Plays the 40 sample wishes and marks them |
 | `web/src/kitchen` | Home page: the thali, heat slider, dock, ticket, search and food counter |
+| `backend/twiggy/parties.py`, `web/src/party` | Friends who add their own dishes to one order |
 | `web/src/cart` | The dabba: cart bar, panel and its questions |
 | `web/src/order` | The bill, slide to order, and old orders |
 | `web/src/genie` | The chat, its cards and the lamp |

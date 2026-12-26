@@ -68,7 +68,7 @@ export type Rows = z.infer<typeof rowsSchema>;
 const formSchema = z.object({ kind: z.enum(["address", "name"]), id: z.string(), value: z.string(), city: z.string().nullable() });
 export type Form = z.infer<typeof formSchema>;
 
-const PAGES = ["me", "orders", "assistants", "changes", "help", "password", "sign_out", "delete_account"] as const;
+const PAGES = ["me", "orders", "assistants", "changes", "help", "friends", "password", "sign_out", "delete_account"] as const;
 export type Page = (typeof PAGES)[number];
 
 const LANGUAGES = ["en", "hinglish", "hi"] as const;

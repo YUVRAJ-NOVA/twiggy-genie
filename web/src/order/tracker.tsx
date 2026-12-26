@@ -7,6 +7,7 @@ import { useQuestion } from "@/account/choices";
 import { BigButton, Problem, Sheet } from "@/account/sheet";
 import { auth } from "@/auth/client";
 import { useCartUi } from "@/cart/use-cart";
+import { ByPerson, ShareTheSplit } from "@/party/split";
 import { getOrders, goOn, holdOrder, whyNot, type Order, type Status } from "./api";
 import { clock, momentOf, useLive, useServerNow } from "./live";
 import { Street } from "./street";
@@ -85,15 +86,10 @@ function Track({ order, others }: { order: Order; others: Order[] }) {
       )}
 
       <ul className="no-scrollbar mt-3 max-h-[18svh] space-y-1 overflow-y-auto border-y-2 border-dashed border-[#d8d2c8] py-3 font-display text-lg leading-tight">
-        {order.lines.map((l) => (
-          <li key={l.dish_id} className="flex gap-2">
-            <span className="font-bold tabular-nums">{l.quantity}×</span>
-            <span className="min-w-0 flex-1 font-medium">{l.name}</span>
-            <span className="font-bold tabular-nums">₹{l.price * l.quantity}</span>
-          </li>
-        ))}
+        <ByPerson lines={order.lines} />
       </ul>
       <Money order={order} />
+      <ShareTheSplit order={order} />
       <Actions order={order} status={status} held={held} />
 
       {others.length > 0 && (

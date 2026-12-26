@@ -69,6 +69,14 @@ Neither signal is good enough alone. On 54 sentences from computer voices the mo
 
 Phones give the microphone to one listener at a time, so there the model stays off and words and pace decide. If the model does not load, the same.
 
+**Friends at one table.** One person pays, but everyone eats. So a dish is checked against the rules of whoever eats it: a vegetarian can pay for a friend's chicken, and a friend's peanut allergy counts although it is not their order. `may_eat()` in Postgres asks that for every plate, when it is chosen and again when it is ordered.
+
+- *A friend needs no account.* The link lets them in, and they get a key that opens this one dabba for a day. It does not work for any other endpoint or for the MCP server, and it sits in a cookie that no script can read.
+- *Nobody sees more than they must.* A friend sees names, dishes and how far the food is, never the address, the budget or anyone's allergies. The host sees what friends chose, not what they avoid. One thing can be guessed: "Good for sharing" marks dishes that are safe for everyone, so a missing mark says that somebody cannot have it, but not who or why.
+- *Only the host says yes.* Each change by a friend makes the open bill invalid, so nobody pays for a dish that they have not seen.
+- *Names are not trusted.* They hold only letters, and an AI never gets them. It reads "for a friend".
+- *The link is short-lived.* It works for three hours, for twelve friends, and ends with the order.
+
 **A yes must be clear, and it must come after the question.** On a computer Genie still listens while it prepares an answer, so that "...300 ke andar" is not lost. Such words are marked as early. An early yes, or a yes with an "umm", never orders: the server shows the bill and asks again. A no always counts.
 
 **The reason comes with the dish.** `add_to_cart` has an extra field for Genie's model: one sentence that says why. Before, the model needed a second call only to write that sentence. The sentence passes the same honesty check.

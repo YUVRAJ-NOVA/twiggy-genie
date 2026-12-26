@@ -234,6 +234,11 @@ again = [
   "order the same again", "same again", "same order again", "repeat my last order", "repeat my order", "repeat last order",
   "order again", "my usual", "the usual", "same as last time", "wahi phir se", "phir se wahi",
 ]
+friends = [
+  "order with friends", "order with my friends", "invite friends", "invite my friends", "invite a friend", "group order", "order together", "share my cart",
+  "share the cart", "share the link", "my friends want to order too", "dosto ke saath order karna hai", "doston ke saath order karna hai", "dost ko bulao",
+  "dosto ko bulao", "dost ko add karo",
+]
 empty_cart = ["empty my cart", "clear my cart", "remove everything", "empty the dabba", "cart khali karo", "sab hatao"]
 checkout = [
   "checkout", "check out", "show my cart", "show the bill", "show my bill", "bill", "my cart", "what is in my cart", "cart",

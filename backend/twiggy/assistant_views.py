@@ -91,6 +91,8 @@ class LineView(BaseModel):
     quantity: int
     price: int
     line_total: int
+    for_a_friend: bool = False
+    """A friend chose this through a shared link. Only the friend or the website can change it."""
     problems: list[str] = []
     safe_instead: list[DishView] = []
 
@@ -197,6 +199,7 @@ def cart_view(cart: Cart) -> CartView:
                 quantity=line.quantity,
                 price=line.price,
                 line_total=line.price * line.quantity,
+                for_a_friend=line.eater is not None,
                 problems=[p.detail for p in line.problems],
                 safe_instead=[dish_view(d) for d in line.instead],
             )
@@ -232,6 +235,7 @@ def _lines(lines: list[BillLine]) -> list[LineView]:
             quantity=line.quantity,
             price=line.price,
             line_total=line.price * line.quantity,
+            for_a_friend=line.eater is not None,
         )
         for line in lines
     ]

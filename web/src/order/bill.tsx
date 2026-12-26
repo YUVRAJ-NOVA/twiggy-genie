@@ -10,6 +10,7 @@ import { auth } from "@/auth/client";
 import { allSent, useCartUi } from "@/cart/use-cart";
 import { FoodArt } from "@/food/food-art";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/kitchen/api";
+import { ByPerson } from "@/party/split";
 import { getBill, placeOrder, whyNot, type Bill, type Order } from "./api";
 import { Scooter } from "./scooter";
 import { clock, momentOf, useLive, useServerNow } from "./live";
@@ -125,7 +126,8 @@ export function BillSheet({ onClose }: { onClose: () => void }) {
 
 function Paper({ bill, note, busy, tries, onSend, onOld }: { bill: Bill; note: string; busy: boolean; tries: number; onSend: () => void; onOld: () => void }) {
   const { diet, avoid } = bill.safety;
-  const checked = [diet !== "nonveg" && `${DIET_LABEL[diet]} only`, ...avoid.map((a) => `No ${ALLERGEN_LABEL[a].toLowerCase()}`)].filter(Boolean);
+  const friends = bill.lines.some((l) => l.eater);
+  const checked = friends ? ["Every dish is checked for whoever eats it"] : [diet !== "nonveg" && `${DIET_LABEL[diet]} only`, ...avoid.map((a) => `No ${ALLERGEN_LABEL[a].toLowerCase()}`)].filter(Boolean);
   return (
     <div>
       <div className="flex items-center gap-3 pr-12">
@@ -134,13 +136,7 @@ function Paper({ bill, note, busy, tries, onSend, onOld }: { bill: Bill; note: s
       </div>
       <p className="mt-0.5 font-display text-lg font-semibold">{bill.restaurant.name}</p>
       <ul className="no-scrollbar mt-3 max-h-[26svh] space-y-1.5 overflow-y-auto border-y-2 border-dashed border-[#d8d2c8] py-3 font-display text-lg leading-tight">
-        {bill.lines.map((l) => (
-          <li key={l.dish_id} className="flex items-baseline gap-2">
-            <span className="font-bold tabular-nums">{l.quantity}×</span>
-            <span className="min-w-0 flex-1 font-medium">{l.name}</span>
-            <span className="font-bold tabular-nums">₹{l.price * l.quantity}</span>
-          </li>
-        ))}
+        <ByPerson lines={bill.lines} />
       </ul>
       <div className="mt-3 flex items-end justify-between font-display">
         <p className="text-5xl leading-none font-bold tabular-nums">₹{bill.total}</p>

@@ -76,6 +76,25 @@ async def get_person(
 SomePerson = Annotated[Person, Depends(get_person)]
 
 
+async def get_friend(
+    request: Request, given: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
+) -> Person:
+    """Someone at a party: with an account, or with the key that they got at the door."""
+    keeper: DoorKeeper = request.app.state.keeper
+    try:
+        if given is None:
+            raise NotSignedIn
+        person = await keeper.let_in(given.credentials, guests=True)
+    except NotSignedIn:
+        raise HTTPException(401, "Open the link again.", {"WWW-Authenticate": "Bearer"}) from None
+    if person.door is Door.KEY:
+        raise HTTPException(403, "Friends choose on Twiggy's website.")
+    return person
+
+
+SomeFriend = Annotated[Person, Depends(get_friend)]
+
+
 async def get_website_person(person: SomePerson) -> Person:
     """An AI assistant holds only a key. It must never be able to change someone's allergies,
     or make more keys for itself, even if a menu text tricks it into trying."""

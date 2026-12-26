@@ -15,6 +15,7 @@ The website and Genie share these rules:
 from __future__ import annotations
 
 import time
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from enum import StrEnum
@@ -91,6 +92,7 @@ class Page(StrEnum):
     ASSISTANTS = "assistants"
     CHANGES = "changes"
     HELP = "help"
+    FRIENDS = "friends"
     RESTAURANTS = "restaurants"
     ADDRESS = "address"
     NAME = "name"
@@ -269,8 +271,11 @@ class Errands:
             turn.say_line("no_orders")
             return
         missing, added = [], 0
-        for line in old.lines:
-            dish: dict[str, Any] = {"dish_id": line.dish_id, "quantity": line.quantity}
+        amounts: Counter[str] = Counter()
+        for line in old.lines:  # Two friends may have had the same dish.
+            amounts[line.dish_id] += line.quantity
+        for dish_id, quantity in amounts.items():
+            dish: dict[str, Any] = {"dish_id": dish_id, "quantity": quantity}
             if turn.chat.memory.avoid:
                 dish["also_avoid"] = turn.chat.memory.avoid
             if new_cart and not added:
@@ -513,6 +518,8 @@ class Errands:
     async def show(self, page: Page) -> None:
         turn, says = self.turn, self.turn.says
         match page:
+            case Page.FRIENDS if not await self._cart_has_dishes():
+                turn.say_line("friends_need_a_dish")
             case Page.ADDRESS | Page.NAME:
                 self.form(page.value)
             case Page.CITY:

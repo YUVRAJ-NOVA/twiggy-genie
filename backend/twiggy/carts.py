@@ -4,9 +4,10 @@ The caller only says which dish and how many. Diet, allergens, city, price and o
 the database, so neither an AI nor a changed browser can lie about them.
 """
 
+import uuid
 from collections.abc import Collection
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
@@ -20,7 +21,7 @@ from sqlalchemy import (
     select,
     update,
 )
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from twiggy.accounts import Person
@@ -36,14 +37,24 @@ from twiggy.tables import (
     CartRow,
     DishRow,
     OrderRow,
+    PartyItemRow,
     RestaurantRow,
     UserPlaceRow,
     UserRow,
 )
 
 
+class Eater(BaseModel):
+    """A friend who chose this dish."""
+
+    id: uuid.UUID
+    name: str
+
+
 class Line(BaseModel):
     dish_id: str
+    eater: Eater | None = None
+    """None: the owner of the cart."""
     food: str
     name: str
     quantity: int
@@ -73,6 +84,21 @@ class OnlyThisOrder(BaseModel):
     avoid: list[Allergen]
 
 
+class Friend(BaseModel):
+    id: uuid.UUID
+    name: str
+    done: bool
+
+
+class Party(BaseModel):
+    """Friends may add dishes to this cart as long as the link works."""
+
+    code: str
+    host_name: str
+    expires_at: datetime
+    friends: list[Friend]
+
+
 class Changing(BaseModel):
     """This cart is a change of an order that was already placed."""
 
@@ -98,6 +124,7 @@ class Cart(BaseModel):
     only_this_order: OnlyThisOrder
     can_order: bool
     changing: Changing | None
+    party: Party | None = None
     more: list[PlateDish]
     """Other good dishes of this restaurant that are safe and still fit the budget."""
 
@@ -237,10 +264,12 @@ async def look_at_cart(
     """Checks every line again. The profile, the menu or the opening may have changed since."""
     rows = (
         await session.execute(
-            _WHO.add_columns(CartItemRow, DishRow, *_RESTAURANT)
+            _WHO.add_columns(
+                CartItemRow, DishRow, *_RESTAURANT, func.my_party(type_=JSONB).label("party")
+            )
             .outerjoin(CartItemRow, CartItemRow.user_id == UserRow.id)
             .outerjoin(DishRow, DishRow.id == CartItemRow.dish_id)
-            .outerjoin(RestaurantRow, RestaurantRow.id == DishRow.restaurant_id)
+            .outerjoin(RestaurantRow, RestaurantRow.id == CartRow.restaurant_id)
             .where(UserRow.id == person.id)
             .order_by(CartItemRow.added_at)
         )
@@ -248,15 +277,18 @@ async def look_at_cart(
     first = rows[0]
     saved: CartRow | None = first.CartRow
     customer = _customer(first.UserRow, first.UserPlaceRow, saved)
+    together = _Together.model_validate(first.party) if first.party else _Together()
+    party = together.party()
     if _too_late(first):
         # Counts as empty. The next change of the cart clears it for real.
-        return customer, _cart(counter, customer, saved, None, None, [])
+        return customer, _cart(counter, customer, saved, None, None, [], party)
     changing = _changing(first)
-    if customer is None or first.CartItemRow is None:
+    if customer is None or (first.CartItemRow is None and not together.items):
         restaurant_of_order = changing.restaurant if changing else None
-        return customer, _cart(counter, customer, saved, changing, restaurant_of_order, [])
+        return customer, _cart(counter, customer, saved, changing, restaurant_of_order, [], party)
     restaurant = _restaurant(first)
     km = counter.menu.km_from(restaurant, customer.home)
+    rows = [row for row in rows if row.CartItemRow is not None]
     in_cart = {row.DishRow.food for row in rows}
     lines = []
     for row in rows:
@@ -289,7 +321,82 @@ async def look_at_cart(
                 instead=instead,
             )
         )
-    return customer, _cart(counter, customer, saved, changing, _from(restaurant), lines)
+    lines += [
+        _line_of_a_friend(counter, item, together, restaurant, customer.rules.city, km)
+        for item in together.items
+    ]
+    return customer, _cart(counter, customer, saved, changing, _from(restaurant), lines, party)
+
+
+class _FriendsRules(Friend):
+    """Read by the server to check a dish. Never sent to anyone, not even to the host."""
+
+    here: bool
+    diet: Diet | None
+    allergens: list[Allergen] | None
+
+
+class _FriendsDish(BaseModel):
+    eater_id: uuid.UUID
+    quantity: int
+    dish: dict[str, Any]
+
+
+class _Open(BaseModel):
+    code: str
+    host_name: str
+    expires_at: datetime
+
+
+class _Together(BaseModel):
+    """What my_party() in the database answers."""
+
+    open: _Open | None = None
+    friends: list[_FriendsRules] = []
+    items: list[_FriendsDish] = []
+
+    def party(self) -> Party | None:
+        if self.open is None:
+            return None
+        here = [Friend(id=f.id, name=f.name, done=f.done) for f in self.friends if f.here]
+        return Party(**self.open.model_dump(), friends=here)
+
+
+def _line_of_a_friend(
+    counter: Counter,
+    item: _FriendsDish,
+    together: _Together,
+    restaurant: Restaurant,
+    city: str,
+    km: float,
+) -> Line:
+    """Checked against the friend's own rules. The host only learns that there is a problem."""
+    friend = next(f for f in together.friends if f.id == item.eater_id)
+    dish = Dish.model_validate({name: item.dish[name] for name in Dish.model_fields})
+    if friend.diet is None or friend.allergens is None:  # Never answered: nothing is safe.
+        rules = Rules(Diet.JAIN, frozenset(Allergen), city)
+    else:
+        rules = Rules(friend.diet, frozenset(friend.allergens), city)
+    found = problems(dish, restaurant, rules)
+    if any(p.reason in (Reason.ALLERGEN, Reason.DIET) for p in found):
+        # Without the name: an assistant reads this too, and a stranger chose the name.
+        detail = f"{dish.name} is no longer safe for the friend who chose it."
+        found = [Problem(reason=Reason.DIET, detail=detail)]
+    return Line(
+        dish_id=dish.id,
+        eater=Eater(id=friend.id, name=friend.name),
+        food=item.dish["food"],
+        name=dish.name,
+        quantity=item.quantity,
+        price=dish.price,
+        minutes=counter.menu.minutes_for(dish.prep_minutes, km),
+        spice=dish.spice_level,
+        veg_type=dish.veg_type,
+        allergens=sorted(dish.allergens),
+        added_by=friend.name,
+        problems=found,
+        instead=[],
+    )
 
 
 def _cart(
@@ -299,6 +406,7 @@ def _cart(
     changing: Changing | None,
     restaurant: From | None,
     lines: list[Line],
+    party: Party | None = None,
 ) -> Cart:
     good = [line for line in lines if not line.problems]
     total = sum(line.price * line.quantity for line in good)
@@ -325,6 +433,7 @@ def _cart(
         only_this_order=customer.extra if customer else OnlyThisOrder(diet=None, avoid=[]),
         can_order=bool(lines) and len(good) == len(lines),
         changing=changing,
+        party=party,
         more=more,
     )
 
@@ -362,6 +471,10 @@ def _my_items(person: Person) -> Any:
     return CartItemRow.user_id == person.id
 
 
+def _friends_items(person: Person) -> Any:
+    return PartyItemRow.host_id == person.id
+
+
 async def put_dish(
     engine: AsyncEngine,
     counter: Counter,
@@ -386,7 +499,11 @@ async def put_dish(
             # An empty cart belongs to no restaurant.
             await session.execute(
                 update(CartRow)
-                .where(CartRow.user_id == person.id, ~exists().where(_my_items(person)))
+                .where(
+                    CartRow.user_id == person.id,
+                    ~exists().where(_my_items(person)),
+                    ~exists().where(_friends_items(person)),
+                )
                 .values(restaurant_id=None)
             )
         else:
@@ -458,10 +575,10 @@ async def _put_in(
         )
     if cart.restaurant_id != restaurant.id:
         still = await session.execute(
-            select(CartItemRow.dish_id, *_RESTAURANT)
-            .join(RestaurantRow, RestaurantRow.id == CartItemRow.restaurant_id)
-            .where(_my_items(person))
-            .limit(1)
+            select(*_RESTAURANT).where(
+                RestaurantRow.id == cart.restaurant_id,
+                exists().where(_my_items(person)) | exists().where(_friends_items(person)),
+            )
         )
         if (old := still.first()) is not None:
             if leaving != cart.restaurant_id:
@@ -475,6 +592,7 @@ async def _put_in(
                     )
                 )
             await session.execute(delete(CartItemRow).where(_my_items(person)))
+            await session.execute(delete(PartyItemRow).where(_friends_items(person)))
         await session.execute(
             update(CartRow).where(CartRow.user_id == person.id).values(restaurant_id=restaurant.id)
         )
@@ -542,6 +660,7 @@ async def clear_cart(session: AsyncSession, person: Person, **then: Any) -> None
     """Takes everything out. `then` is what the empty cart is for, usually nothing."""
     empty: dict[str, Any] = {"restaurant_id": None, "diet": None, "avoid": [], "changing": None}
     await session.execute(delete(CartItemRow).where(_my_items(person)))
+    await session.execute(delete(PartyItemRow).where(_friends_items(person)))
     await session.execute(
         update(CartRow)
         .where(CartRow.user_id == person.id)

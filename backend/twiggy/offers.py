@@ -123,9 +123,10 @@ class Offers:
     async def quantity(self, wanted: int) -> bool:
         """ "Make it 1000" is about the one dish in the cart. False if it is not clear which."""
         cart, _ = await self.turn.use("view_cart", quiet=True)
-        if len(cart["lines"]) != 1:
+        mine = [x for x in cart["lines"] if not x.get("for_a_friend")]
+        if len(mine) != 1:
             return False
-        await self.put(cart["lines"][0]["dish_id"], wanted)
+        await self.put(mine[0]["dish_id"], wanted)
         return True
 
     async def put(self, dish_id: str, wanted: int) -> None:

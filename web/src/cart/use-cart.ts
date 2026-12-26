@@ -64,18 +64,20 @@ const NEW: Cart = {
   only_this_order: { diet: null, avoid: [] },
   can_order: false,
   changing: null,
+  party: null,
   more: [],
 };
 
 /** What the cart will look like, shown while the server is still checking. */
 function guess(cart: Cart, dish: PlateDish, quantity: number, insteadOf?: string): Cart {
   const { id, restaurant, ...rest } = dish;
-  const old = cart.lines.find((l) => l.dish_id === id);
+  // The dishes of friends are theirs, also if it is the same dish.
+  const old = cart.lines.find((l) => l.dish_id === id && !l.eater);
   const line: Line = old
     ? { ...old, quantity }
-    : { ...rest, dish_id: id, quantity, added_by: "website", problems: [], instead: [] };
+    : { ...rest, dish_id: id, eater: null, quantity, added_by: "website", problems: [], instead: [] };
   const lines = (old ? cart.lines.map((l) => (l === old ? line : l)) : [...cart.lines, line]).filter(
-    (l) => l.dish_id !== insteadOf && l.quantity > 0,
+    (l) => (l.dish_id !== insteadOf || l.eater) && l.quantity > 0,
   );
   const good = lines.filter((l) => !l.problems.length);
   const total = good.reduce((sum, l) => sum + l.price * l.quantity, 0);
@@ -149,6 +151,13 @@ export function usePutDish() {
     line = turn;
     return turn;
   };
+}
+
+/** For everything that changes the cart in another way, such as a party. */
+export function useCartChange() {
+  const client = useQueryClient();
+  const { key } = useCartKey();
+  return async (change: Promise<Cart>) => client.setQueryData(key, await change);
 }
 
 /** A line of the cart as a dish, so it can be sent again with another quantity. */

@@ -9,11 +9,13 @@ import { ChangeList, NewPassword } from "@/account/safety";
 import { Problem } from "@/account/sheet";
 import { useSave } from "@/account/use-save";
 import { auth } from "@/auth/client";
+import { useCart } from "@/cart/use-cart";
 import { FoodArt } from "@/food/food-art";
 import { ALLERGEN_LABEL, DIET_LABEL, type Allergen, type Diet } from "@/kitchen/api";
 import { AllergenIcon, DietMark } from "@/kitchen/icons";
 import { OrderList } from "@/order/history";
 import { Scooter } from "@/order/scooter";
+import { Friends } from "@/party/friends";
 import type { Choice, Form, Page, Rows, Said } from "./api";
 
 type Say = (said: Said, shown: string) => void;
@@ -287,11 +289,18 @@ export function PageCard({ page, live, onSay, uid }: Shared & { page: Page }) {
       return <OrderList onAgain={live ? again : undefined} />;
     case "assistants":
       return <div className={box}><KeyList /></div>;
+    case "friends":
+      return <WithFriends />;
     case "changes":
       return <div className={box}><ChangeList /></div>;
     default:
       return <Door to={page} />;
   }
+}
+
+function WithFriends() {
+  const cart = useCart();
+  return cart?.lines.length ? <Friends cart={cart} /> : null;
 }
 
 function AboutMe({ live, onSay }: { live: boolean; onSay: Say }) {
