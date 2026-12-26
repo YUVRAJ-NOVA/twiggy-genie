@@ -129,7 +129,7 @@ async function get<T>(path: string, schema: z.ZodType<T>, { home, ...taste }: Ta
   return schema.parse(await response.json());
 }
 
-export const getPlate = (taste: Taste, extra: Extra) => get("/api/plate", plateSchema, taste, extra);
+export const getPlate = (taste: Taste, extra: Extra, signal?: AbortSignal) => get("/api/plate", plateSchema, taste, extra, signal);
 export const getFoods = (taste: Taste) => get("/api/foods", z.array(foodSchema), taste);
 
 export const getRestaurants = (taste: Taste) => get("/api/restaurants", z.array(restaurantCardSchema), taste);

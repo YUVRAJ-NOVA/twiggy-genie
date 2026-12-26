@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { Header } from "@/account/header";
 import { useMyTaste } from "@/account/profile-keeper";
 import { getFoods, getPlate, type PlateDish } from "./api";
+import { type Bowl, fillBowls } from "./bowls";
 import { Counter } from "./counter";
 import { Dock } from "./dock";
 import { HEAT } from "./heat";
@@ -16,7 +17,7 @@ import { Thali } from "./thali";
 import { Ticket } from "./ticket";
 
 const BOWLS = 6;
-const waiting: (PlateDish | null | undefined)[] = Array(BOWLS).fill(undefined);
+const waiting: Bowl<PlateDish>[] = Array(BOWLS).fill(undefined);
 
 /** Fixed places for the chillies that drop in as the heat goes up. */
 const CHILLIES = [
@@ -32,7 +33,7 @@ export function Kitchen() {
   const [seed, setSeed] = useState(1);
   const [open, setOpen] = useState<{ dish: PlateDish; onPlate: boolean } | null>(null);
   const [menuOf, setMenuOf] = useState<string | null>(null);
-  const onPlate = useRef<(PlateDish | null | undefined)[]>(waiting);
+  const onPlate = useRef<Bowl<PlateDish>[]>(waiting);
   const change = useRef<{ all?: boolean; swap?: PlateDish }>({});
 
   const plate = useQuery({
@@ -40,24 +41,16 @@ export function Kitchen() {
     enabled: ready,
     gcTime: 0,
     placeholderData: keepPreviousData,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { all, swap } = change.current;
       const now = all ? [] : onPlate.current.filter((d) => d && d.id !== swap?.id);
-      const answer = await getPlate(taste, {
-        spice,
-        seed,
-        count: BOWLS,
-        keep: now.map((d) => d!.id),
-        skip: swap ? [swap.food] : [],
-      });
+      const answer = await getPlate(
+        taste,
+        { spice, seed, count: BOWLS, keep: now.map((d) => d!.id), skip: swap ? [swap.food] : [] },
+        signal,
+      );
       change.current = {};
-      // Dishes that stay keep their own bowl; new ones fill the gaps.
-      const fresh = answer.dishes.filter((d) => !now.some((n) => n!.id === d.id));
-      const slots = waiting.map((_, i) => {
-        const old = onPlate.current[i];
-        const stays = old && !all && answer.dishes.find((d) => d.id === old.id);
-        return stays || fresh.shift() || null;
-      });
+      const slots = fillBowls(all ? waiting : onPlate.current, answer.dishes);
       onPlate.current = slots;
       return { slots, exact: answer.exact_spice };
     },
