@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "tsx --test src/genie/ear/pauses.test.ts src/genie/ear/listener.test.ts",
+    "test": "tsx --test src/auth/move-on.test.ts src/genie/ear/pauses.test.ts src/genie/ear/listener.test.ts",
     "auth:check": "tsx scripts/auth-check.mts"
   },
   "dependencies": {

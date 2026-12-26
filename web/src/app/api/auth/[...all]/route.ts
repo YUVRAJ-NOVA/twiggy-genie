@@ -1,5 +1,6 @@
+import { moveOn } from "@/auth/move-on";
 import { getAuth } from "@/auth/server";
 
-const handle = (request: Request) => getAuth().handler(request);
+const handle = async (request: Request) => moveOn(request, await getAuth().handler(request));
 
 export { handle as GET, handle as POST };

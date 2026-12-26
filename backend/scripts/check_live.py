@@ -57,9 +57,12 @@ async def check_sign_in_for_apps(site: str, web: httpx.AsyncClient, report: Repo
         "code_challenge_method": "S256",
         "resource": f"{site}/mcp",
     }
-    page = (await web.get(signs["authorization_endpoint"], params=question)).headers
-    asks = "/connect?" in page.get("location", "") and "sig=" in page.get("location", "")
-    report.add(asks, "Claude may ask for permission")
+    # Whatever a browser or an extension sends, the person must land on the page, not see text.
+    for headers in ({}, {"Sec-Fetch-Mode": "cors", "Accept": "application/json"}):
+        page = await web.get(signs["authorization_endpoint"], params=question, headers=headers)
+        where_to = page.headers.get("location", "")
+        asks = page.status_code == 302 and "/connect?" in where_to and "sig=" in where_to
+        report.add(asks, "Claude may ask for permission" + (", in any browser" if headers else ""))
 
 
 async def check(site: str, report: Report) -> None:
